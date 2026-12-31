@@ -26,7 +26,7 @@ Every box can be spoken to as well. Press **Talk**, say it, press **Stop**, and 
 4. **Plan** gives every person a strand of yarn. Drag a job along to change its time, or onto somebody else to hand it over. Arrow keys work too.
 5. **Something went wrong** is always one press away. Purl plans around the jobs that are already done and never starts one in the past.
 6. **Family** holds the helpers and their free hours, allergies, the budget and what Purl remembers. It also makes a link so the family can see the jobs and tick them off. That link never shows money, notes or plans, and you can switch it off.
-7. **Reminders** reach you as a notification on your phone or laptop, by email, or both, even when the site is closed. Purl writes the evening before, on the morning itself and before each job, asks about a job nobody ticked, and tells you when the family ticks one off.
+7. **Reminders** reach you as a notification on your phone or laptop, even when the site is closed, and by email too when a sending address is set up. Purl writes the evening before, on the morning itself and before each job, asks about a job nobody ticked, and tells you when the family ticks one off.
 8. **Settings** can open the same holidays on your phone or another device, with a private link that works once for 15 minutes. That one opens everything, so keep it to yourself.
 9. **Sweater** keeps every receipt, with undo.
 
@@ -92,7 +92,7 @@ The server never holds a provider key. It calls the Sprites gateway on a local a
 | Gemini, Claude, OpenAI or OpenRouter | Writing the plan | She says she cannot think right now. She does not fake a plan |
 | Pinecone | Finding memories by meaning | Word matching over the same memories in SQLite |
 | Gemini | Hearing you when you press Talk | The Talk buttons are hidden |
-| Resend | Reminder emails | Email is not offered. Notifications still work |
+| Resend | Reminder emails. Needs an address on a domain you verified there: `MAIL_FROM=purl@your-domain` when you deploy | Email is not offered. Notifications still work |
 | Deepgram (optional) | Reading the plan aloud, and hearing you instead of Gemini | The read-aloud button is hidden |
 
 The page shows which ones are connected at that moment.

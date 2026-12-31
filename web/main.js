@@ -75,6 +75,10 @@ $('[data-tell]').addEventListener('click', () => setTimeout(() => box.focus({ pr
 
 wireTalk((b, text, bad) => { if (b === '#crisis') return desk.say(text, bad); note.innerHTML = '<b></b>'; note.firstElementChild.textContent = bad ? text : 'Did I hear that right? Change anything, then press Plan my Christmas.'; purl.setMood(bad ? 'oops' : 'joy'); setTimeout(() => purl.setMood('idle'), 1500); });
 
+// The app is fetched quietly while you read, so your plan opens at once even on a slow line.
+const ahead = async () => { if (navigator.connection?.saveData) return; try { for (const [, u] of (await (await fetch('/app')).text()).matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; l.as = u.endsWith('.css') ? 'style' : 'script'; if (l.as === 'script') l.crossOrigin = ''; document.head.append(l); } } catch { /* it will load when it is needed */ } };
+if (document.readyState === 'complete') setTimeout(ahead, 1500); else addEventListener('load', () => setTimeout(ahead, 1500));
+
 // ---- a loose thread follows the pointer ----
 if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {
   const svg = $('.strand'), path = svg.querySelectorAll('path'), P = Array.from({ length: 22 }, () => ({ x: -50, y: -50, vx: 0, vy: 0 })); let mx = -50, my = -50, seen = 0, a = 0; addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; if (!seen) P.forEach((p) => { p.x = mx; p.y = my; }); seen = performance.now(); }, { passive: true });

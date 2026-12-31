@@ -46,6 +46,8 @@ export const dropDevice = (db, owner, endpoint) => db.prepare('DELETE FROM push_
 
 // ---- email, only to an address whose owner typed the code we sent there ----
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** Without an address on a verified domain, Resend delivers only to its own account, so email is not offered to visitors. */
+export const canMail = (db) => !!db.prepare("SELECT 1 FROM settings WHERE name='mail_from'").get();
 const secret = (db) => siteKeys(db).d;
 export const stopToken = (db, owner) => `${owner}.${createHmac('sha256', secret(db)).update(`stop:${owner}`).digest('base64url')}`;
 /** The link at the bottom of every email. It works without signing in. */
@@ -125,7 +127,7 @@ export async function round(db, how = {}) {
 
 // ---- waking up in time ----
 const TOOL = '/.sprite/bin/sprite-env', NAME = 'next-reminder'; let set; // undefined until we know what the alarm says
-const tool = (...args) => new Promise((ok) => execFile(TOOL, ['automation', ...args], { timeout: 15_000 }, (e, out, err) => { if (e) log('alarm_failed', { why: String(err || e.message).slice(0, 160) }); ok(!e); }));
+const tool = (...args) => new Promise((ok) => execFile(TOOL, ['automation', ...args], { timeout: 15_000 }, (e, out, err) => { if (e && args[0] !== 'get') log('alarm_failed', { why: String(err || e.message).slice(0, 160) }); ok(!e); }));
 export const cronFor = (at) => { const d = new Date(at); return `${d.getUTCMinutes()} ${d.getUTCHours()} ${d.getUTCDate()} ${d.getUTCMonth() + 1} *`; };
 /** A Sprite sleeps when nobody visits. This sets its alarm clock to the minute of the next nudge, so it wakes only when it is needed. */
 export async function setAlarm(next) {

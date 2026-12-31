@@ -43,7 +43,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, askEars, limi
   const setKey = (req, key) => `desk=${key}; Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
 
   /** What the person has: their holidays, and what is plugged in. The open holiday is added when there is one. */
-  const lobby = async (owner) => { const m = await whichModel(), st = await status(); return { holidays: store.listHomes(db, owner.id), status: { ...st, hears: st.hears || !!askEars, thinks_with: m?.name ?? null }, alerts: alerts.alertsOf(db, owner.id, { mail: st.mail }), visitors: store.count(db, 'homes'), averted: store.count(db, 'averted') }; };
+  const lobby = async (owner) => { const m = await whichModel(), st = await status(); st.mail &&= alerts.canMail(db); return { holidays: store.listHomes(db, owner.id), status: { ...st, hears: st.hears || !!askEars, thinks_with: m?.name ?? null }, alerts: alerts.alertsOf(db, owner.id, { mail: st.mail }), visitors: store.count(db, 'homes'), averted: store.count(db, 'averted') }; };
   const fullState = async (home, owner) => {
     if (!home) return { home: null, ...(await lobby(owner)) };
     const h = store.getHome(db, home.id), s = store.readState(db, h.id);
@@ -159,7 +159,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, askEars, limi
     'POST /api/alerts/device/off': async ({ home, owner, req }) => { alerts.dropDevice(db, owner.id, (await json(req)).endpoint); return fullState(home, owner); },
     'POST /api/alerts/lead': async ({ home, owner, req }) => { alerts.setLead(db, owner.id, (await json(req)).lead); return fullState(home, owner); },
     'POST /api/alerts/email': async ({ home, owner, req }) => {
-      if (!(await status()).mail) throw new Http(503, 'Email is not connected yet. Notifications on this device work.');
+      if (!(await status()).mail || !alerts.canMail(db)) throw new Http(503, 'Email is not connected yet. Notifications on this device work.');
       const b = await json(req), to = String(b.email ?? '').trim().toLowerCase();
       if (!take(`m:${owner.id}`, 5, 36e5) || !take(`m:${ip(req)}`, 8, 36e5) || !take(`m:${to}`, 3, 36e5) || !take('m:all', 60, 864e5)) throw new Http(429, 'That is a lot of codes. Try again in an hour.');
       await alerts.askMail(db, owner.id, b); return fullState(home, owner);
