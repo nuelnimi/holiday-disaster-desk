@@ -6,6 +6,7 @@ set -eu
 NAME=${NAME:-disaster-desk}
 TZ_NAME=${TZ_NAME:-Africa/Lagos}
 cd "$(dirname "$0")/.."
+command -v fly >/dev/null || PATH="$HOME/.fly/bin:$PATH"
 
 npx vite build
 TAR=$(mktemp -d)/desk.tar.gz
