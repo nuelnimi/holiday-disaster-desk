@@ -1,7 +1,7 @@
 // The night shift. A Sprite automation wakes the machine each morning and runs this file:
 // Purl checks every recent desk, leaves a note, and seals a plan B for the job most likely to go wrong.
 import { openDb } from './db.js';
-import { morningNote, weakestTask, drillText, drainOutbox } from './desk.js';
+import { morningNote, weakestTask, drillText } from './desk.js';
 import { listTasks } from './db.js';
 import { rescue } from './agent.js';
 import { log } from './log.js';
@@ -18,5 +18,4 @@ for (const h of homes) {
 }
 // Desks nobody has opened for a month are thrown away, with everything in them.
 const gone = db.prepare('DELETE FROM homes WHERE seen_at<?').run(new Date(Date.now() - 30 * 864e5).toISOString()).changes;
-await drainOutbox(db, 50);
 log('round', { homes: homes.length, sealed, gone });

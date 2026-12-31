@@ -10,7 +10,7 @@ const EGS = [['Aunt Ruth is early', 'Aunt Ruth arrives at 3 p.m. instead of 6 p.
 const short = (t) => (t.length > 40 ? `${t.slice(0, 40).replace(/\s+\S*$/, '')}…` : t);
 const strip = (motif, st = 6) => { const c = cloth(bandRows(motif, 12), st * 2, Math.round(st * 1.72)); return `background-image:url(${c.toDataURL()});background-size:${c.width / 2}px ${c.height / 2}px`; };
 
-export function createDesk({ purl, onState }) {
+export function createDesk({ purl, world, onState }) {
   let S = null, plan = null, off = new Set(), check = null, busy = false, voice = false;
   const day = $('#p-day'), mem = $('#p-mem'), rec = $('#p-rec'), bubble = $('.bubble'), foot = $('.foot'), form = $('.ask'), box = $('#crisis');
   const money = (n) => `${S.currency}${Math.round(n).toLocaleString('en-US')}`;
@@ -60,18 +60,18 @@ export function createDesk({ purl, onState }) {
   }
   function drawRec(print) {
     const r = S.receipts; if (!r.length) { rec.innerHTML = '<p class="hint">No receipts yet. Fix a disaster and one prints here.</p>'; return; }
-    rec.innerHTML = r.map((x, i) => `${i ? '' : '<div class="slot"></div>'}<div class="roll"><article class="paper ${x.status === 'superseded' ? 'void' : ''}" data-id="${x.id}"><h3>Disaster averted</h3><p class="c">Receipt ${x.number}, ${esc(x.body.event)}</p><div class="kn" style="${strip(S.motifs?.[x.revision_id] ?? 'star', 4)}"></div><p><b>What went wrong</b><br>${esc(x.body.crisis)}</p><hr><ul>${x.body.lines.map((l) => `<li><b>${esc(l.text)}</b><br>${esc(l.why)}</li>`).join('')}</ul><hr><p class="tot"><span>Still to pay</span><span>${esc(x.body.spend)}</span></p>${x.body.left ? `<p class="tot"><span>Left over</span><span>${esc(x.body.left)}</span></p>` : ''}</article></div><div class="rc-act"><button class="plain" data-print="${x.id}">Print</button><a class="plain" style="text-decoration:none" href="/api/receipt/${x.id}.txt" download>Download</a>${x.revision_id === S.sweater.at(-1)?.id ? '<button class="undo" data-act="undo">Oh no, undo</button>' : ''}${x.in_box ? '<span class="hint">Filed in Box</span>' : ''}</div>`).join('');
+    rec.innerHTML = r.map((x, i) => `${i ? '' : '<div class="slot"></div>'}<div class="roll"><article class="paper ${x.status === 'superseded' ? 'void' : ''}" data-id="${x.id}"><h3>Disaster averted</h3><p class="c">Receipt ${x.number}, ${esc(x.body.event)}</p><div class="kn" style="${strip(S.motifs?.[x.revision_id] ?? 'star', 4)}"></div><p><b>What went wrong</b><br>${esc(x.body.crisis)}</p><hr><ul>${x.body.lines.map((l) => `<li><b>${esc(l.text)}</b><br>${esc(l.why)}</li>`).join('')}</ul><hr><p class="tot"><span>Still to pay</span><span>${esc(x.body.spend)}</span></p>${x.body.left ? `<p class="tot"><span>Left over</span><span>${esc(x.body.left)}</span></p>` : ''}</article></div><div class="rc-act"><button class="plain" data-print="${x.id}">Print</button><a class="plain" style="text-decoration:none" href="/api/receipt/${x.id}.txt" download>Download</a>${x.revision_id === S.sweater.at(-1)?.id ? '<button class="undo" data-act="undo">Oh no, undo</button>' : ''}</div>`).join('');
     if (print) { const p = $('.paper', rec); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) gsap.from(p, { yPercent: -101, duration: 2.3, ease: 'steps(26)' }); }
   }
   function drawFoot() {
     const n = S.sweater.length; foot.innerHTML = `<span>${n ? `${n} disaster${n === 1 ? '' : 's'} knitted into the sweater` : 'No disasters yet. Give it a minute.'}</span>${n ? '<button class="undo" data-act="undo">Oh no, undo</button>' : ''}`;
   }
-  function draw() { $('.bar-t').textContent = `${S.event.name}, ${new Date(`${S.event.date}T12:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}`; drawDay(); drawMem(); drawRec(); drawFoot(); $('.mic').hidden = !S.status.deepgram || !navigator.mediaDevices; }
+  function draw() { $('.bar-t').innerHTML = `${esc(S.event.name)}<small>${new Date(`${S.event.date}T12:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</small>`; drawDay(); drawMem(); drawRec(); drawFoot(); $('.mic').hidden = !S.status.deepgram || !navigator.mediaDevices; }
   function take(s, { keep } = {}) { S = s; S.motifs = { ...(S.motifs ?? {}), ...Object.fromEntries(s.sweater.map((b) => [b.id, b.motif])) }; if (!keep) { plan = s.proposal; off = new Set(); } if (plan) check = null; onState(S); }
   async function show(p) { plan = p; off = new Set(); check = (await post('/api/preview', { proposal_id: p.id })).check; draw(); tab('day'); say(esc(p.plan.summary) + (S.status.deepgram ? ' <button class="plain say" data-act="speak">Say it</button>' : '')); purl.setMood('offer'); gsap.from('.row.chg', { x: -26, opacity: 0, duration: .7, stagger: .09, ease: 'power3.out', clearProps: 'transform,opacity' }); }
 
   async function run(body) {
-    if (busy) return; busy = true; form.querySelector('.big').disabled = true; document.body.classList.add('alarm'); purl.setMood('alarm'); say(body.drill ? 'Let me worry about that for you.' : 'Oh! Oh dear. Hold on.');
+    if (busy) return; busy = true; form.querySelector('.big').disabled = true; document.body.classList.add('alarm'); purl.setMood('alarm'); world.ring(1.3); say(body.drill ? 'Let me worry about that for you.' : 'Oh! Oh dear. Hold on.');
     const t = setTimeout(() => { document.body.classList.remove('alarm'); purl.setMood('thinking'); }, 1500);
     try {
       const p = await crisis(body, (s) => say(stepText(s)));
@@ -86,7 +86,7 @@ export function createDesk({ purl, onState }) {
 
   day.addEventListener('change', async (e) => { const k = e.target.dataset.key; if (!k) return; e.target.checked ? off.delete(k) : off.add(k); check = (await post('/api/preview', { proposal_id: plan.id, actions: plan.plan.actions.filter((a) => !off.has(a.key)).map((a) => a.key) })).check; const y = scrollY; drawDay(); scrollTo(0, y); $(`[data-key="${k}"]`)?.focus({ preventScroll: true }); });
   const acts = {
-    async approve(b) { b.disabled = true; const key = `${plan.id}:${[...off].sort().join()}`, r = await post('/api/approve', { proposal_id: plan.id, actions: plan.plan.actions.filter((a) => !off.has(a.key)).map((a) => a.key), idempotency_key: key }); plan = null; S = { ...r.state, motifs: S.motifs }; take(S); draw(); tab('rec'); drawRec(true); say('Saved! I am knitting this one in. Your receipt is printing.'); purl.setMood('joy'); setTimeout(() => purl.mood === 'joy' && purl.setMood('idle'), 5200); $('.win').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    async approve(b) { b.disabled = true; const key = `${plan.id}:${[...off].sort().join()}`, r = await post('/api/approve', { proposal_id: plan.id, actions: plan.plan.actions.filter((a) => !off.has(a.key)).map((a) => a.key), idempotency_key: key }); plan = null; S = { ...r.state, motifs: S.motifs }; take(S); draw(); tab('rec'); drawRec(true); world.print(); say('Saved! I am knitting this one in. Your receipt is printing.'); purl.setMood('joy'); setTimeout(() => purl.mood === 'joy' && purl.setMood('idle'), 5200); $('.win').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     async undo() { let r; try { r = await post('/api/undo'); } catch (e) { if (e.code !== 'edited') throw e; say(`${esc(e.message)} <button class="plain" data-act="force">Undo anyway</button>`, true); purl.setMood('oops'); return; } acts.undone(r); },
     async force() { acts.undone(await post('/api/undo', { force: true })); },
     undone(r) { plan = null; take({ ...r.state, motifs: S.motifs }); draw(); tab('day'); say('Unravelled. Your day is exactly how it was before.'); purl.setMood('oops'); setTimeout(() => purl.mood === 'oops' && purl.setMood('idle'), 3600); },

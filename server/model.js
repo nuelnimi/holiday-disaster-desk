@@ -2,9 +2,9 @@
 import { spawn } from 'node:child_process';
 import { call, status } from './connectors.js';
 
-const DEFAULTS = { openrouter: 'anthropic/claude-haiku-5.5', anthropic: 'claude-haiku-5-5', claude: 'claude-haiku-5-5', gemini: 'gemini-3.8-flash', openai: 'gpt-4.1-mini', cli: 'haiku' };
+const DEFAULTS = { openrouter: 'anthropic/claude-haiku-5.5', anthropic: 'claude-haiku-5-5', claude: 'claude-haiku-5-5', gemini: 'gemini-3.5-flash-lite', openai: 'gpt-4.1-mini', cli: 'haiku' };
 // Each Gemini model has its own free allowance. When one is used up or busy, the next one answers.
-const GEMINI_NEXT = ['gemini-helium', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const GEMINI_NEXT = ['gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 
 export async function whichModel() {
   if (process.env.MODEL_PROVIDER) return { provider: process.env.MODEL_PROVIDER, name: process.env.MODEL_NAME ?? DEFAULTS[process.env.MODEL_PROVIDER] };
@@ -39,7 +39,7 @@ async function askGemini(names, system, messages, trace) {
   let last;
   for (const name of names) {
     try {
-      const r = await call('gemini', `/v1beta/models/${name}:generateContent`, { trace, timeout: 60_000, json: {
+      const r = await call('gemini', `/v1beta/models/${name}:generateContent`, { trace, timeout: 25_000, json: {
         systemInstruction: { parts: [{ text: system }] },
         contents: messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
         generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8000 } } });
@@ -47,7 +47,7 @@ async function askGemini(names, system, messages, trace) {
       if (text) return text;
       last = new Error('gemini answered with nothing');
     } catch (e) {
-      if (![404, 429, 500, 503].includes(e.status)) throw e;
+      if (e.name !== 'TimeoutError' && ![404, 429, 500, 503].includes(e.status)) throw e;
       last = e;
     }
   }

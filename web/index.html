@@ -15,20 +15,17 @@
 <body data-ugly="1">
 <a class="skip" href="#desk">Skip to the desk</a>
 <canvas id="stage" aria-hidden="true"></canvas>
+<svg class="strand" aria-hidden="true"><path class="y0"/><path class="y1"/><path class="y2"/></svg>
 <div class="snow" aria-hidden="true"></div>
 
 <main>
 <section class="hero" id="top">
-  <div class="trim" data-knit="tree snowflake" data-stitch="6" aria-hidden="true"></div>
-  <div class="hero-in">
-    <div class="hero-copy">
-      <p class="brand">The Holiday Disaster Desk</p>
-      <h1><span class="ln"><span>Holidays unravel.</span></span> <span class="ln"><span>Purl re&#8209;knits them.</span></span></h1>
-      <p class="lede">Tell her what went wrong. She rebuilds the day around it, shows you why, and changes nothing until you say yes.</p>
-      <div class="cta"><a class="chaos" href="#desk"><span>Something went wrong</span></a><a class="quiet" href="#story">See how it works</a></div>
-    </div>
-    <div class="hero-purl" data-purl="hero"></div>
+  <div class="hero-copy">
+    <h1><span class="sr">Holidays unravel. Purl re-knits them.</span><span aria-hidden="true"><span class="swap"><span>Holidays unravel.</span><span data-fx="ring">Aunt Ruth is early.</span><span>The turkey burnt.</span><span data-fx="dark">The power is out.</span></span><span class="keep">Purl re&#8209;knits the day.</span></span></h1>
+    <p class="lede">Tell the elf on the desk what went wrong. She rebuilds the day around it, shows you why, and changes nothing until you say yes.</p>
+    <div class="cta"><a class="chaos" href="#desk"><span>Something went wrong</span></a><a class="quiet" href="#story">See how it works</a></div>
   </div>
+  <div class="hero-purl"></div>
 </section>
 
 <section class="story" id="story" aria-label="How it works">
@@ -37,12 +34,9 @@
       <div class="cap"><h2>A big day hangs on one thread.</h2><p>The market, the turkey, the cake, the airport. Every job leans on the one before it.</p></div>
       <div class="cap"><h2>Then the phone rings.</h2><p>Aunt Ruth lands at 3, not 6. The cake shop is sold out. There is ₦20,000 left.</p></div>
       <div class="cap"><h2>Purl looks for the loose end.</h2><p>She checks the jobs, the rules, and everything your family ever told her.</p></div>
-      <div class="cap"><h2>You get a new day, with reasons.</h2><p>One job moves and one is swapped. It fits the money, and Mom gets no nuts.</p></div>
+      <div class="cap"><h2>You get a new day, with reasons.</h2><p>One job moves and one is swapped, in green. It fits the money, and Mom gets no nuts.</p></div>
       <div class="cap"><h2>Say yes and she knits it in.</h2><p>Every disaster you survive becomes a row in her sweater. Press undo and it unravels.</p></div>
     </div>
-    <svg class="yarn" aria-hidden="true"><path class="y0"/><path class="y1"/><path class="y2"/></svg>
-    <div class="tags" aria-hidden="true"></div>
-    <div class="story-purl" data-purl="story"></div>
   </div>
 </section>
 
@@ -61,7 +55,7 @@
       </div>
       <aside class="right"><div class="right-in">
         <div class="bubble" role="status" aria-live="polite"><p>Hello! I am Purl. Nothing is on fire yet.</p></div>
-        <div class="desk-purl" data-purl="desk"></div>
+        <div class="desk-purl"></div>
         <form class="ask">
           <label for="crisis">Tell Purl in your own words</label>
           <textarea id="crisis" rows="2" maxlength="800" placeholder="Aunt Ruth is early, the cake shop is sold out…"></textarea>
@@ -76,19 +70,19 @@
 
 <section class="wall" id="sweater">
   <div class="wall-in">
-    <div class="wall-purl" data-purl="wall"></div>
+    <div class="wall-purl"></div>
     <div class="wall-copy"><h2>The sweater remembers.</h2><p class="wall-p">One row for every disaster you got through.</p><ol class="bands"></ol><button class="plain save-sweater">Save my sweater as a picture</button></div>
   </div>
 </section>
 
 <section class="how" id="how">
-  <div class="trim" data-knit="heart" data-stitch="6" aria-hidden="true"></div>
   <div class="how-in">
+    <div class="trim" data-knit="heart" data-stitch="6" aria-hidden="true"></div>
     <h2>Why you can trust an elf</h2>
     <div class="facts">
       <div><h3>She can only suggest</h3><p>Purl has tools to read and to propose. There is no tool that lets her change your day, pay or send a message. The yes button is yours.</p></div>
       <div><h3>Plain rules check her</h3><p>Money, allergies, double bookings and deadlines are checked by ordinary code. If a plan breaks a rule, it goes back to her with the reason.</p></div>
-      <div><h3>She never holds a key</h3><p>Purl lives on a Fly.io Sprite, her own small computer. Her memory, model and filing cabinet are reached through connectors, so no password is ever on her machine.</p></div>
+      <div><h3>She never holds a key</h3><p>Purl lives on a Fly.io Sprite, her own small computer. Her memory and her model are reached through connectors, so no password is ever on her machine.</p></div>
       <div><h3>She worries at night</h3><p>The Sprite sleeps when you do. Each morning it wakes, checks your day, and seals a plan B for the job most likely to go wrong.</p></div>
     </div>
     <table class="board"><caption>What is plugged in right now</caption><tbody></tbody></table>

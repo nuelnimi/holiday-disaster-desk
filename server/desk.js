@@ -1,7 +1,6 @@
 // Everything that changes the family's plan. Only these functions write, and only a person can trigger them.
 import { tx, readState, writeState, bumpVersion, newId, getHome } from './db.js';
 import { applyPlan, checkState, clock, money } from './rules.js';
-import { call, status } from './connectors.js';
 import { log } from './log.js';
 
 export class Refused extends Error { constructor(code, message, extra = {}) { super(message); this.code = code; Object.assign(this, extra); } }
@@ -53,9 +52,6 @@ export function receiptText(b, status) {
     `Still to pay: ${b.spend}`, b.left === null ? '' : `Left over: ${b.left}`, `Plan version ${b.revision}`, rule, ''].filter((x) => x !== '').join('\n');
 }
 
-const queue = (db, home, job, receipt) =>
-  db.prepare('INSERT INTO outbox (home_id,job,receipt_id,created_at) VALUES (?,?,?,?)').run(home, job, receipt, now());
-
 /** Applies the ticked actions once. The same key twice gives the same answer, not a second change. */
 export function approve(db, home, { proposal_id, actions: keys, idempotency_key }) {
   if (!idempotency_key || String(idempotency_key).length > 80) throw new Refused('bad_request', 'Missing idempotency key.');
@@ -83,7 +79,6 @@ export function approve(db, home, { proposal_id, actions: keys, idempotency_key 
     const rcp = newId('rcp');
     const body = receiptBody({ home, number, revision: version, crisis: p.crisis, summary: p.plan.summary, actions: chosen, before, after });
     db.prepare("INSERT INTO receipts (id,home_id,revision_id,number,body,status,created_at) VALUES (?,?,?,?,?,'valid',?)").run(rcp, home.id, rev, number, JSON.stringify(body), now());
-    queue(db, home.id, 'upload', rcp);
     log('approved', { revision: rev, proposal: p.id, trace: p.meta.trace, actions: chosen.length });
     return { revision_id: rev, repeated: false };
   });
@@ -101,8 +96,7 @@ export function undo(db, home, { force = false } = {}) {
     bumpVersion(db, home.id);
     db.prepare('UPDATE plan_revisions SET undone_at=? WHERE id=?').run(now(), r.id);
     db.prepare("UPDATE plan_proposals SET status='stale' WHERE home_id=? AND status='waiting'").run(home.id);
-    const rcp = db.prepare("UPDATE receipts SET status='superseded' WHERE revision_id=? RETURNING id").get(r.id);
-    if (rcp) queue(db, home.id, 'supersede', rcp.id);
+    db.prepare("UPDATE receipts SET status='superseded' WHERE revision_id=?").run(r.id);
     // Earlier plans can be undone next, so their version has to match the day again.
     db.prepare('UPDATE plan_revisions SET version_after=(SELECT version FROM homes WHERE id=?) WHERE id=(SELECT id FROM plan_revisions WHERE home_id=? AND undone_at IS NULL ORDER BY rowid DESC LIMIT 1)').run(home.id, home.id);
     log('undone', { revision: r.id });
@@ -112,43 +106,10 @@ export function undo(db, home, { force = false } = {}) {
 
 export const listReceipts = (db, home) =>
   db.prepare('SELECT * FROM receipts WHERE home_id=? ORDER BY number DESC').all(home).map((r) => ({ id: r.id, revision_id: r.revision_id, number: r.number,
-    status: r.status, body: JSON.parse(r.body), in_box: !!r.box_file_id,
-    box: db.prepare('SELECT state FROM outbox WHERE receipt_id=? ORDER BY id DESC LIMIT 1').get(r.id)?.state ?? null }));
+    status: r.status, body: JSON.parse(r.body) }));
 
 export const sweater = (db, home) =>
   db.prepare('SELECT id, motif, crisis, created_at FROM plan_revisions WHERE home_id=? AND undone_at IS NULL ORDER BY rowid').all(home).map((r) => ({ ...r }));
-
-async function boxUpload(name, text, fileId) {
-  const form = new FormData();
-  form.append('attributes', JSON.stringify(fileId ? { name } : { name, parent: { id: process.env.BOX_FOLDER_ID ?? '0' } }));
-  form.append('file', new Blob([text], { type: 'text/plain' }), name);
-  const path = fileId ? `/api/2.0/files/${fileId}/content` : '/api/2.0/files/content';
-  const r = await call('box', (process.env.BOX_UPLOAD_PREFIX ?? '') + path, { body: form });
-  return (await r.json()).entries[0].id;
-}
-
-/** Sends waiting receipts to Box. A failure stays queued and is tried again later. */
-export async function drainOutbox(db, limit = 5) {
-  if (!(await status()).box) return 0;
-  const jobs = db.prepare("SELECT * FROM outbox WHERE state='queued' AND tries<8 ORDER BY id LIMIT ?").all(limit);
-  let sent = 0;
-  for (const j of jobs) {
-    const r = db.prepare('SELECT * FROM receipts WHERE id=?').get(j.receipt_id);
-    try {
-      const superseded = j.job === 'supersede';
-      const text = receiptText(JSON.parse(r.body), superseded ? 'superseded' : 'valid');
-      const id = await boxUpload(`disaster-averted-${r.id}.txt`, text, r.box_file_id);
-      db.prepare('UPDATE receipts SET box_file_id=? WHERE id=?').run(id, r.id);
-      db.prepare("UPDATE outbox SET state='sent', tries=tries+1, last_error=NULL WHERE id=?").run(j.id);
-      sent++;
-    } catch (e) {
-      db.prepare('UPDATE outbox SET tries=tries+1, last_error=? WHERE id=?').run(e.message.slice(0, 200), j.id);
-      log('box_retry', { job: j.id, why: e.message });
-      break;
-    }
-  }
-  return sent;
-}
 
 /** The job most likely to ruin the day: costly, long, and resting on one person or shop. */
 export function weakestTask(tasks) {

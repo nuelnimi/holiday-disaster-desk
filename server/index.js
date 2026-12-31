@@ -24,7 +24,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
     if (!h || t > h.until) { hits.set(key, { n: 1, until: t + ms }); return true; }
     return ++h.n <= max;
   };
-  const sweep = setInterval(() => { const t = Date.now(); for (const [k, v] of hits) if (t > v.until) hits.delete(k); desk.drainOutbox(db).catch(() => {}); }, 60_000);
+  const sweep = setInterval(() => { const t = Date.now(); for (const [k, v] of hits) if (t > v.until) hits.delete(k); }, 60_000);
   sweep.unref();
   const busy = new Set();
 
@@ -76,10 +76,9 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
     'POST /api/approve': async ({ home, req }) => {
       const r = desk.approve(db, home, await json(req));
       if (!r.repeated) store.bump(db, 'averted');
-      desk.drainOutbox(db).catch(() => {});
       return { ...r, state: await fullState(home) };
     },
-    'POST /api/undo': async ({ home, req }) => { const r = desk.undo(db, home, await json(req)); desk.drainOutbox(db).catch(() => {}); return { ...r, state: await fullState(home) }; },
+    'POST /api/undo': async ({ home, req }) => { const r = desk.undo(db, home, await json(req)); return { ...r, state: await fullState(home) }; },
     'POST /api/dismiss': async ({ home, req }) => {
       const { proposal_id } = await json(req);
       db.prepare("UPDATE plan_proposals SET status='dismissed' WHERE home_id=? AND id=? AND status='waiting'").run(home.id, String(proposal_id));

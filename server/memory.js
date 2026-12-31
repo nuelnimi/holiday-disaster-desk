@@ -14,6 +14,15 @@ export function localSearch(memories, query, k = 5) {
     .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, k).map(({ m }) => ({ id: m.id, text: m.text, tag: m.tag }));
 }
 
+// The index is made the first time it is needed, so nobody has to set it up by hand.
+let ready = null;
+const ensureIndex = (trace) => (ready ??= (async () => {
+  const has = async () => (await (await call('pinecone', '/indexes', { method: 'GET', trace })).json()).indexes?.find((i) => i.name === INDEX);
+  if (!(await has())) await call('pinecone', '/indexes', { trace, json: { name: INDEX, dimension: 1024, metric: 'cosine', spec: { serverless: { cloud: 'aws', region: 'us-east-1' } } } });
+  for (let i = 0; i < 20; i++) { if ((await has())?.status?.ready) return; await new Promise((r) => setTimeout(r, 1000)); }
+  throw new Error('the Pinecone index is not ready yet');
+})().catch((e) => { ready = null; throw e; }));
+
 async function embed(texts, type, trace) {
   const r = await call('pinecone', '/embed', { trace, json: { model: EMBED, parameters: { input_type: type, truncate: 'END' }, inputs: texts.map((text) => ({ text })) } });
   return (await r.json()).data.map((d) => d.values);
@@ -22,6 +31,7 @@ async function embed(texts, type, trace) {
 export async function sync(db, home, trace) {
   if (!(await status()).pinecone) return 0;
   const rows = db.prepare('SELECT id, text, tag FROM memories_local WHERE home_id=? AND synced=0').all(home);
+  await ensureIndex(trace);
   if (!rows.length) return 0;
   const vecs = await embed(rows.map((r) => r.text), 'passage', trace);
   await call('pinecone', `/indexes/${INDEX}/vectors/upsert`, { trace,

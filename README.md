@@ -37,7 +37,7 @@ flowchart LR
   Desk -->|one transaction| DB
   Purl -.-> GW{{Sprites connectors}}
   Desk -.-> GW
-  GW -.-> Model & Pinecone & Box & Deepgram
+  GW -.-> Model & Pinecone & Deepgram
 ```
 
 - **Purl can only suggest.** Her tools are `list_tasks`, `get_constraints`, `recall_memories` and `get_previous_plan`. None of them write. Approving and undoing are done by the app after a person presses a button.
@@ -45,6 +45,15 @@ flowchart LR
 - **No invented evidence.** Every source on a change must be a record a tool returned during that same run. A price needs a source, or it is shown as unknown.
 - **Yes means once.** Approval is one database transaction with an idempotency key, so pressing twice changes the day once. Undo restores the saved copy from before.
 - **She works nights.** A Sprite automation wakes the machine at 6 am. She checks each recent desk, leaves a note and seals a plan B.
+
+## The desk you are looking at
+
+The whole page is one live 3D scene made with three.js, and scrolling moves the camera through it. Nothing in it is a downloaded model. It is all grown in code.
+
+- Purl's sweater is thousands of real stitches, each a small piece of geometry (GPU instancing). That is why it can be knitted and pulled out row by row. See [`web/rig.js`](web/rig.js) and [`web/purl.js`](web/purl.js).
+- Physically based materials, a winter sun that casts real shadows through a window, light shafts, a desk with a true mirror reflection, and glowing bulbs. See [`web/world.js`](web/world.js).
+- Touch things. Purl, the phone, the snow globe and the printer all answer.
+- On a slower machine it lowers its own quality, step by step. If you ask your system for less motion, it holds still.
 
 ## Connectors
 
@@ -54,7 +63,6 @@ The server never holds a provider key. It calls the Sprites gateway on a local a
 | --- | --- | --- |
 | Gemini, Claude, OpenAI or OpenRouter | Writing the plan | She says she cannot think right now. She does not fake a plan |
 | Pinecone | Finding memories by meaning | Word matching over the same memories in SQLite |
-| Box | Filing each receipt, and marking it when undone | Receipts stay on the Sprite and wait in a queue |
 | Deepgram | Hearing you, and reading the plan aloud | The voice buttons are hidden |
 
 The page shows which ones are connected at that moment.
@@ -79,9 +87,9 @@ fly auth login
 ORG=your-org sh scripts/deploy.sh
 ```
 
-Then add the connectors in the Fly.io dashboard and give the Sprite `disaster-desk` access. For Pinecone, first create an index called `disaster-desk` with 1024 dimensions and the cosine metric.
+Then add the connectors in the Fly.io dashboard and give the Sprite `disaster-desk` access. Purl makes her own Pinecone index the first time she needs it.
 
-Settings, all optional: `MODEL_PROVIDER`, `MODEL_NAME`, `PINECONE_INDEX`, `BOX_FOLDER_ID`, `DB_PATH`, `PORT`.
+Settings, all optional: `MODEL_PROVIDER`, `MODEL_NAME`, `PINECONE_INDEX`, `DB_PATH`, `PORT`.
 
 ## Good to know
 

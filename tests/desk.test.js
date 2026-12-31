@@ -88,3 +88,13 @@ test('two visitors never see each other, other sites cannot press buttons, no mo
   assert.match(await (await post('/api/crisis', a, { text: CRISIS })).text(), /not plugged in/);
   srv.close(); srv.closeAllConnections();
 });
+
+test('approve, receipt and undo work through the real web address', async (t) => {
+  const { db } = fresh(), server = makeServer({ db, askModel: script(LOOK, GOOD) }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`, first = await fetch(`${base}/api/state`), cookie = first.headers.get('set-cookie').split(';')[0], before = (await first.json()).tasks;
+  const post = (p, b = {}) => fetch(base + p, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  const lines = (await (await post('/api/crisis', { text: CRISIS })).text()).trim().split('\n').map((l) => JSON.parse(l)), p = lines.at(-1).proposal; assert.ok(p, JSON.stringify(lines.at(-1)));
+  const yes = await post('/api/approve', { proposal_id: p.id, idempotency_key: 'web' }); assert.equal(yes.status, 200); const s = (await yes.json()).state; assert.equal(s.receipts.length, 1); assert.equal(s.sweater.length, 1); assert.notDeepEqual(s.tasks, before);
+  assert.equal((await fetch(`${base}/api/receipt/${s.receipts[0].id}.txt`, { headers: { cookie } })).status, 200);
+  const no = await post('/api/undo'); assert.equal(no.status, 200); assert.deepEqual((await no.json()).state.tasks, before);
+});
