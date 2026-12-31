@@ -10,7 +10,7 @@ command -v fly >/dev/null || PATH="$HOME/.fly/bin:$PATH"
 
 npx vite build
 TAR=$(mktemp -d)/desk.tar.gz
-tar -czf "$TAR" server dist package.json
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$TAR" server dist package.json
 
 fly sprites info -o "$ORG" "$NAME" >/dev/null 2>&1 || fly sprites create -o "$ORG" "$NAME" --skip-console
 fly sprites file push -o "$ORG" -s "$NAME" "$TAR" /tmp/desk.tar.gz

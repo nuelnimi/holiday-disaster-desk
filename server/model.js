@@ -2,7 +2,9 @@
 import { spawn } from 'node:child_process';
 import { call, status } from './connectors.js';
 
-const DEFAULTS = { openrouter: 'anthropic/claude-haiku-5.5', anthropic: 'claude-haiku-5-5', openai: 'gpt-4.1-mini', cli: 'haiku' };
+const DEFAULTS = { openrouter: 'anthropic/claude-haiku-5.5', anthropic: 'claude-haiku-5-5', claude: 'claude-haiku-5-5', gemini: 'gemini-3.8-flash', openai: 'gpt-4.1-mini', cli: 'haiku' };
+// Each Gemini model has its own free allowance. When one is used up or busy, the next one answers.
+const GEMINI_NEXT = ['gemini-helium', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 export async function whichModel() {
   if (process.env.MODEL_PROVIDER) return { provider: process.env.MODEL_PROVIDER, name: process.env.MODEL_NAME ?? DEFAULTS[process.env.MODEL_PROVIDER] };
@@ -21,8 +23,9 @@ export async function ask(system, messages, trace) {
   const m = await whichModel();
   if (!m) throw Object.assign(new Error('No model is connected'), { code: 'no_model' });
   if (m.provider === 'cli') return askCli(m.name, system, messages);
-  if (m.provider === 'anthropic') {
-    const r = await call('anthropic', '/v1/messages', { trace, timeout: 60_000, headers: { 'anthropic-version': '2023-06-01' },
+  if (m.provider === 'gemini') return askGemini([m.name, ...GEMINI_NEXT.filter((n) => n !== m.name)], system, messages, trace);
+  if (m.provider === 'anthropic' || m.provider === 'claude') {
+    const r = await call(m.provider, '/v1/messages', { trace, timeout: 60_000, headers: { 'anthropic-version': '2023-06-01' },
       json: { model: m.name, max_tokens: 3000, system, messages } });
     return (await r.json()).content.filter((c) => c.type === 'text').map((c) => c.text).join('');
   }
@@ -30,6 +33,25 @@ export async function ask(system, messages, trace) {
   const r = await call(m.provider, path, { trace, timeout: 60_000,
     json: { model: m.name, max_tokens: 3000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, ...messages] } });
   return (await r.json()).choices[0].message.content;
+}
+
+async function askGemini(names, system, messages, trace) {
+  let last;
+  for (const name of names) {
+    try {
+      const r = await call('gemini', `/v1beta/models/${name}:generateContent`, { trace, timeout: 60_000, json: {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8000 } } });
+      const text = ((await r.json()).candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+      if (text) return text;
+      last = new Error('gemini answered with nothing');
+    } catch (e) {
+      if (![404, 429, 500, 503].includes(e.status)) throw e;
+      last = e;
+    }
+  }
+  throw last;
 }
 
 // Uses the Claude Code login that is already on the machine. Handy for local work.

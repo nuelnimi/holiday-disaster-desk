@@ -52,7 +52,7 @@ The server never holds a provider key. It calls the Sprites gateway on a local a
 
 | Connector | What Purl uses it for | Without it |
 | --- | --- | --- |
-| OpenRouter, Anthropic or OpenAI | Writing the plan | She says she cannot think right now. She does not fake a plan |
+| Gemini, Claude, OpenAI or OpenRouter | Writing the plan | She says she cannot think right now. She does not fake a plan |
 | Pinecone | Finding memories by meaning | Word matching over the same memories in SQLite |
 | Box | Filing each receipt, and marking it when undone | Receipts stay on the Sprite and wait in a queue |
 | Deepgram | Hearing you, and reading the plan aloud | The voice buttons are hidden |
@@ -87,6 +87,7 @@ Settings, all optional: `MODEL_PROVIDER`, `MODEL_NAME`, `PINECONE_INDEX`, `BOX_F
 
 - The family, shops and prices are made up. Purl does not look up live prices or flights.
 - Desks nobody opens for 30 days are deleted.
+- With a free Gemini key, Google may use what is typed to improve its products. Use a paid key for a real family.
 - The allergy rule reads words in a job’s name. It is a safety net, not medical advice. Read the label.
 
 MIT licence. Fonts: Caprasimo, Instrument Sans and Comic Neue, all under the Open Font Licence.

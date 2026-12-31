@@ -32,7 +32,7 @@ export async function call(provider, path, { method = 'POST', headers = {}, body
     body: json ? JSON.stringify(json) : body, signal: AbortSignal.timeout(timeout),
   });
   log('connector', { provider, path: path.split('?')[0], status: res.status, ms: Date.now() - t0, trace });
-  if (!res.ok) throw new Error(`${provider} answered ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`${provider} answered ${res.status}`), { status: res.status });
   return res;
 }
 
@@ -40,5 +40,5 @@ export async function status() {
   const { map, reachable } = await discover();
   const on = (p) => map.has(p);
   return { on_sprite: reachable, pinecone: on('pinecone'), box: on('box'), deepgram: on('deepgram'),
-    model: ['openrouter', 'anthropic', 'openai'].find(on) ?? null };
+    model: ['anthropic', 'claude', 'openrouter', 'openai', 'gemini'].find(on) ?? null };
 }
