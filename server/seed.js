@@ -8,12 +8,12 @@ export function seedFor(today) {
     event_date: d.toISOString().slice(0, 10),
     currency: '₦',
     tasks: [
-      { id: 'tsk_market', title: 'Buy rice, vegetables and drinks', start: t('09:00'), minutes: 75, cost: 12000, owner: 'You', food: true },
-      { id: 'tsk_turkey', title: 'Turkey goes in the oven', start: t('10:45'), minutes: 240, cost: 0, owner: 'You', food: true, hands_off: true },
-      { id: 'tsk_dessert', title: 'Collect the yule log from Sweet Tooth', start: t('14:00'), minutes: 45, cost: 9500, owner: 'You', food: true },
-      { id: 'tsk_table', title: 'Set the table for eight', start: t('15:30'), minutes: 30, cost: 0, owner: 'Tunde' },
-      { id: 'tsk_lights', title: 'Untangle and hang the lights', start: t('16:15'), minutes: 40, cost: 0, owner: 'Ada' },
-      { id: 'tsk_pickup', title: 'Pick up Aunt Ruth from the airport', start: t('17:15'), minutes: 90, cost: 4000, owner: 'You' },
+      { id: 'tsk_market', title: 'Buy rice, vegetables and drinks', start: t('09:00'), minutes: 75, cost: 12000, owner: 'You', food: true, tag: 'food' },
+      { id: 'tsk_turkey', title: 'Turkey goes in the oven', start: t('10:45'), minutes: 240, cost: 0, owner: 'You', food: true, hands_off: true, tag: 'food' },
+      { id: 'tsk_dessert', title: 'Collect the yule log from Sweet Tooth', start: t('14:00'), minutes: 45, cost: 9500, owner: 'You', food: true, tag: 'food' },
+      { id: 'tsk_table', title: 'Set the table for eight', start: t('15:30'), minutes: 30, cost: 0, owner: 'Tunde', tag: 'house' },
+      { id: 'tsk_lights', title: 'Untangle and hang the lights', start: t('16:15'), minutes: 40, cost: 0, owner: 'Ada', tag: 'house' },
+      { id: 'tsk_pickup', title: 'Pick up Aunt Ruth from the airport', start: t('17:15'), minutes: 90, cost: 4000, owner: 'You', tag: 'travel' },
       { id: 'tsk_dinner', title: 'Dinner is served', start: t('19:00'), minutes: 120, cost: 0, owner: 'Everyone', locked: true },
     ],
     constraints: [

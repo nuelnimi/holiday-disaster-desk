@@ -8,7 +8,19 @@ Purl is an elf who lives on a [Fly.io Sprite](https://fly.io/sprites/). You tell
 
 Built for Fly.io Hack-mas 2026.
 
-## Try it
+## Plan your own holiday
+
+The front page is a demo with a made-up family. The real thing is at `/app`, and it needs no account.
+
+1. **Tell Purl about the day** by filling in one sentence: what, when, how much money, who is helping, who cannot eat what.
+2. **Add your jobs.** Type one line, like `Ada collects the drinks at 4pm ₦3,000 #party`, and the time, person, price and tag are read out of it. Or paste a messy note and Purl turns it into a list for you to check before anything is saved.
+3. **Today** shows how far along you are, what is next, what is left to pay and what clashes. Tick a knot when a job is done.
+4. **Plan** gives every person a strand of yarn. Drag a job along to change its time, or onto somebody else to hand it over. Arrow keys work too.
+5. **Something went wrong** is always one press away. Purl plans around the jobs that are already done and never starts one in the past.
+6. **Family** holds the helpers and their free hours, allergies, the budget and what Purl remembers. It also makes a link so the family can see the jobs and tick them off. That link never shows money, notes or plans, and you can switch it off.
+7. **Sweater** keeps every receipt, with undo.
+
+## Try the demo
 
 1. Press **Something went wrong**.
 2. Type a disaster, or pick one of the three examples.
@@ -18,7 +30,7 @@ Built for Fly.io Hack-mas 2026.
 6. Press **Worry for me**. Purl finds the weakest job in your day and seals a plan B behind glass.
 7. Press **Uglier**. You were warned.
 
-Each visitor gets a separate desk with a made-up family. Nobody can see another desk.
+Each visitor gets a separate desk, kept by a cookie in their own browser. The demo family and your own holidays never mix, and nobody can see another person's desk.
 
 ## How it works
 
@@ -43,6 +55,7 @@ flowchart LR
 - **Purl can only suggest.** Her tools are `list_tasks`, `get_constraints`, `recall_memories` and `get_previous_plan`. None of them write. Approving and undoing are done by the app after a person presses a button.
 - **Plain code checks every plan** for money, allergies, double bookings, deadlines and who has the car. A plan that breaks a rule goes back to her with the reason. See [`server/rules.js`](server/rules.js).
 - **No invented evidence.** Every source on a change must be a record a tool returned during that same run. A price counts only if a source states that price for that thing. Otherwise it is shown as unknown.
+- **A messy note is only a draft.** Purl's list is checked by [`server/draft.js`](server/draft.js), prices that are not in your note are dropped, guessed times are marked, and it is saved only when you press save.
 - **Yes means once.** Approval is one database transaction with an idempotency key, so pressing twice changes the day once. Undo restores the saved copy from before.
 - **She works nights.** A Sprite automation wakes the machine at 6 am. She checks each recent desk, leaves a note and seals a plan B.
 

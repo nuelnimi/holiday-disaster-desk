@@ -1,9 +1,12 @@
+/** The front page plays with a made-up family. It says so on every call, so nobody's own holiday is touched. */
+export const desk = { demo: false };
+const head = (h = {}) => (desk.demo ? { ...h, 'x-desk': 'demo' } : h);
 async function read(r) { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error ?? 'The line went dead. Try again.'), { code: j.code, status: r.status }); return j; }
-export const get = (p) => fetch(p, { credentials: 'same-origin' }).then(read);
-export const post = (p, body = {}) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(read);
+export const get = (p) => fetch(p, { credentials: 'same-origin', headers: head() }).then(read);
+export const post = (p, body = {}) => fetch(p, { method: 'POST', headers: head({ 'content-type': 'application/json' }), body: JSON.stringify(body) }).then(read);
 /** Sends a crisis and reads Purl's progress line by line. */
 export async function crisis(body, onStep) {
-  const r = await fetch('/api/crisis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch('/api/crisis', { method: 'POST', headers: head({ 'content-type': 'application/json' }), body: JSON.stringify(body) });
   if (!r.ok) return read(r);
   const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = null;
   for (;;) {

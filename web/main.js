@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import Lenis from 'lenis';
 import { createWorld } from './world.js';
+import { savePicture } from './sweaterpic.js';
 import { createDesk } from './desk.js';
 import { bandRows, cloth, dressPage, YARN } from './knit.js';
 const $ = (s) => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,8 +74,4 @@ uglyBtn.addEventListener('click', () => { ugly(document.body.dataset.ugly !== '2
 try { if (localStorage.ugly) ugly(true); } catch { /* private window */ }
 
 // ---- a picture of the sweater, for sharing ----
-$('.save-sweater').addEventListener('click', async () => {
-  await document.fonts.load('60px Caprasimo'); const rows = ['tree', ...bands.slice(-7)].flatMap((b) => bandRows(b, 60)), k = cloth(rows, 18, 15), c = document.createElement('canvas'); c.width = 1080; c.height = Math.max(1080, k.height + 330); const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = YARN.ink; g.textAlign = 'center'; g.font = '62px Caprasimo'; g.fillText(`I survived ${bands.length} disaster${bands.length === 1 ? '' : 's'}`, 540, 115); g.drawImage(k, 0, 170); g.font = '34px "Instrument Sans Variable"'; g.fillText('Knitted by Purl at the Holiday Disaster Desk', 540, 170 + k.height + 85);
-  const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'my-disaster-sweater.png'; a.click();
-});
+$('.save-sweater').addEventListener('click', () => savePicture(bands));

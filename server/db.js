@@ -12,6 +12,7 @@ const now = () => new Date().toISOString();
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS owners (id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, active TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS homes (
   id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, event_name TEXT NOT NULL, event_date TEXT NOT NULL,
   currency TEXT NOT NULL DEFAULT '₦', version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, seen_at TEXT NOT NULL);
@@ -46,6 +47,10 @@ export function openDb(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  // Columns that came later. Older files get them here, with everything in them kept.
+  const add = (table, col, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`); };
+  add('tasks', 'done', 'INTEGER NOT NULL DEFAULT 0'); add('tasks', 'tag', "TEXT NOT NULL DEFAULT ''");
+  add('homes', 'owner_id', 'TEXT'); add('homes', 'sample', 'INTEGER NOT NULL DEFAULT 0'); add('homes', 'share', 'TEXT');
   return db;
 }
 
@@ -59,7 +64,7 @@ export const bump = (db, name) =>
 export const count = (db, name) => db.prepare('SELECT n FROM counters WHERE name=?').get(name)?.n ?? 0;
 
 const toTask = (r) => ({ id: r.id, title: r.title, start: r.start, minutes: r.minutes, cost: r.cost, owner: r.owner,
-  food: !!r.food, hands_off: !!r.hands_off, locked: !!r.locked, paid: !!r.paid, note: r.note });
+  food: !!r.food, hands_off: !!r.hands_off, locked: !!r.locked, paid: !!r.paid, note: r.note, done: !!r.done, tag: r.tag });
 const toConstraint = (r) => ({ id: r.id, kind: r.kind, text: r.text, data: JSON.parse(r.data) });
 
 export const listTasks = (db, home) =>
@@ -72,8 +77,8 @@ export const listMemories = (db, home) =>
 export function writeState(db, home, { tasks, constraints }) {
   db.prepare('DELETE FROM tasks WHERE home_id=?').run(home);
   db.prepare('DELETE FROM constraints WHERE home_id=?').run(home);
-  const t = db.prepare('INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
-  for (const x of tasks) t.run(x.id, home, x.title, x.start, x.minutes, x.cost ?? null, x.owner, +!!x.food, +!!x.hands_off, +!!x.locked, +!!x.paid, x.note ?? '');
+  const t = db.prepare('INSERT INTO tasks (id,home_id,title,start,minutes,cost,owner,food,hands_off,locked,paid,note,done,tag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  for (const x of tasks) t.run(x.id, home, x.title, x.start, x.minutes, x.cost ?? null, x.owner, +!!x.food, +!!x.hands_off, +!!x.locked, +!!x.paid, x.note ?? '', +!!x.done, x.tag ?? '');
   const c = db.prepare('INSERT INTO constraints VALUES (?,?,?,?,?)');
   for (const x of constraints) c.run(x.id, home, x.kind, x.text, JSON.stringify(x.data));
 }
@@ -82,29 +87,52 @@ export const readState = (db, home) => ({ tasks: listTasks(db, home), constraint
 export const bumpVersion = (db, home) =>
   db.prepare('UPDATE homes SET version=version+1 WHERE id=? RETURNING version').get(home).version;
 
-export function createHome(db, today = new Date()) {
-  const key = randomBytes(18).toString('base64url');
+/** A person is a secret key in a cookie. They can keep several holidays, and one is open at a time. */
+export function createOwner(db) {
+  const key = randomBytes(18).toString('base64url'), id = newId('own');
+  db.prepare('INSERT INTO owners VALUES (?,?,NULL,?)').run(id, hashKey(key), now());
+  return { key, owner: { id, active: null } };
+}
+export function ownerByKey(db, key) {
+  if (!key || key.length > 64) return null;
+  const r = db.prepare('SELECT id, active FROM owners WHERE key_hash=?').get(hashKey(key));
+  if (r) return { ...r };
+  // Desks from before holidays had owners: the first visit gives them one.
+  const old = db.prepare('SELECT id FROM homes WHERE key_hash=? AND owner_id IS NULL').get(hashKey(key));
+  if (!old) return null;
+  const id = newId('own');
+  tx(db, () => { db.prepare('INSERT INTO owners VALUES (?,?,NULL,?)').run(id, hashKey(key), now()); db.prepare('UPDATE homes SET owner_id=?, sample=1 WHERE id=?').run(id, old.id); });
+  return { id, active: null };
+}
+export const openHome = (db, owner, id) => db.prepare('UPDATE owners SET active=? WHERE id=?').run(id, owner);
+export const activeOf = (db, owner) => db.prepare('SELECT active FROM owners WHERE id=?').get(owner)?.active ?? null;
+export const listHomes = (db, owner) => db.prepare('SELECT id, event_name, event_date, sample FROM homes WHERE owner_id=? ORDER BY sample, event_date, rowid').all(owner).map((r) => ({ id: r.id, name: r.event_name, date: r.event_date, sample: !!r.sample }));
+
+/** Writes a new holiday. `seed` has event_name, event_date, currency, tasks, constraints and memories. */
+export function addHome(db, owner, seed, sample = false) {
   const id = newId('home');
-  const seed = seedFor(today);
   tx(db, () => {
-    db.prepare('INSERT INTO homes (id,key_hash,event_name,event_date,currency,created_at,seen_at) VALUES (?,?,?,?,?,?,?)')
-      .run(id, hashKey(key), seed.event_name, seed.event_date, seed.currency, now(), now());
+    db.prepare('INSERT INTO homes (id,key_hash,event_name,event_date,currency,created_at,seen_at,owner_id,sample) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(id, `of:${id}`, seed.event_name, seed.event_date, seed.currency, now(), now(), owner, +sample);
     writeState(db, id, seed);
     const m = db.prepare('INSERT INTO memories_local (id,home_id,text,tag,created_at) VALUES (?,?,?,?,?)');
-    for (const x of seed.memories) m.run(x.id, id, x.text, x.tag, now());
+    for (const x of seed.memories ?? []) m.run(x.id ?? newId('mem'), id, x.text, x.tag, now());
   });
-  return { key, home: getHome(db, id) };
+  return getHome(db, id);
+}
+/** The made-up family, for the front page and for looking around. One for each visitor. */
+export function sampleHome(db, owner, today = new Date()) {
+  const r = db.prepare('SELECT id FROM homes WHERE owner_id=? AND sample=1 ORDER BY rowid DESC LIMIT 1').get(owner);
+  return r ? touchHome(db, r.id) : addHome(db, owner, seedFor(today), true);
+}
+export function touchHome(db, id) { db.prepare('UPDATE homes SET seen_at=? WHERE id=?').run(now(), id); return getHome(db, id); }
+export function createHome(db, today = new Date()) {
+  const { key, owner } = createOwner(db), home = sampleHome(db, owner.id, today);
+  openHome(db, owner.id, home.id);
+  return { key, home };
 }
 
 export const getHome = (db, id) => { const r = db.prepare('SELECT * FROM homes WHERE id=?').get(id); return r && { ...r }; };
-export function homeByKey(db, key) {
-  if (!key || key.length > 64) return null;
-  const r = db.prepare('SELECT * FROM homes WHERE key_hash=?').get(hashKey(key));
-  if (!r) return null;
-  db.prepare('UPDATE homes SET seen_at=? WHERE id=?').run(now(), r.id);
-  return { ...r };
-}
-
 export function addMemory(db, home, text, tag = 'you told me') {
   const id = newId('mem');
   db.prepare('INSERT INTO memories_local (id,home_id,text,tag,created_at) VALUES (?,?,?,?,?)').run(id, home, text, tag, now());

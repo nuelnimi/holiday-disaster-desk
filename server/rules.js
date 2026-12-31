@@ -51,7 +51,7 @@ export function applyPlan(state, actions, facts = [], idFor = (i) => `tsk_new_${
       const old = tasks[at];
       tasks[at] = { ...old, title: p.title ?? old.title, start: p.start ?? old.start, minutes: p.minutes ?? old.minutes,
         cost: a.kind === 'replace' ? p.cost : (p.cost ?? old.cost), owner: p.owner ?? old.owner,
-        food: p.food ?? old.food, note: p.note ?? old.note };
+        food: p.food ?? old.food, note: p.note ?? old.note, paid: a.kind === 'replace' ? false : old.paid };
     }
     if (a.kind === 'add') tasks.push({ id: idFor(a.key ?? i), title: p.title, start: p.start, minutes: p.minutes ?? 30, cost: p.cost,
       owner: p.owner ?? 'You', food: !!p.food, hands_off: false, locked: false, paid: false, note: p.note ?? '' });
@@ -66,35 +66,37 @@ export function checkState(state, currency = '₦') {
   const out = [];
   const add = (level, rule, text, ids = []) => out.push({ level, rule, text, ids });
   const budget = constraints.find((c) => c.kind === 'budget');
-  const open = tasks.filter((t) => !t.paid);
+  const open = tasks.filter((t) => !t.paid), ahead = tasks.filter((t) => !t.done);
+  const spent = tasks.reduce((n, t) => n + (t.paid ? t.cost ?? 0 : 0), 0);
   const spend = open.reduce((n, t) => n + (t.cost ?? 0), 0);
   if (budget && spend > budget.data.left) {
-    add('block', 'budget', `This costs ${money(currency, spend)} and you have ${money(currency, budget.data.left)}. That is ${money(currency, spend - budget.data.left)} too much.`, [budget.id]);
+    add('block', 'budget', budget.data.left < 0 ? `You have spent ${money(currency, -budget.data.left)} more than your budget.` : `This costs ${money(currency, spend)} and you have ${money(currency, budget.data.left)}. That is ${money(currency, spend - budget.data.left)} too much.`, [budget.id]);
   }
-  for (const t of open) if (t.cost === null || t.cost === undefined) add('warn', 'price', `No known price for “${t.title}”. Check it before you buy.`, [t.id]);
+  for (const t of open) if (!t.done) if (t.cost === null || t.cost === undefined) add('warn', 'price', `No known price for “${t.title}”. Check it before you buy.`, [t.id]);
   for (const c of constraints.filter((x) => x.kind === 'allergy')) {
-    for (const t of tasks.filter((x) => x.food)) {
+    for (const t of ahead.filter((x) => x.food)) {
       const hit = findAllergen(`${t.title} ${t.note}`, c.data.avoid);
       if (hit) add('block', 'allergy', `“${t.title}” mentions ${hit}. ${c.text}.`, [t.id, c.id]);
     }
   }
   const dl = constraints.find((c) => c.kind === 'deadline');
-  if (dl) for (const t of tasks) if (!t.locked && t.start + t.minutes > dl.data.by && t.start <= dl.data.by) {
+  if (dl) for (const t of ahead) if (!t.locked && t.start + t.minutes > dl.data.by && t.start <= dl.data.by) {
     add('block', 'deadline', `“${t.title}” finishes at ${clock(t.start + t.minutes)}, after the ${clock(dl.data.by)} deadline.`, [t.id, dl.id]);
   }
   for (const c of constraints.filter((x) => x.kind === 'window')) {
-    for (const t of tasks.filter((x) => x.owner === c.data.owner && c.data.words.some((w) => x.title.toLowerCase().includes(w)))) {
-      if (t.start + t.minutes > c.data.until) add('block', 'window', `“${t.title}” ends at ${clock(t.start + t.minutes)}. ${c.text}.`, [t.id, c.id]);
+    for (const t of ahead.filter((x) => x.owner === c.data.owner && !x.locked && (!c.data.words || c.data.words.some((w) => x.title.toLowerCase().includes(w))))) {
+      if (t.start < (c.data.from ?? 0)) add('block', 'window', `“${t.title}” starts at ${clock(t.start)}. ${c.text}.`, [t.id, c.id]);
+      else if (t.start + t.minutes > (c.data.until ?? 1440)) add('block', 'window', `“${t.title}” ends at ${clock(t.start + t.minutes)}. ${c.text}.`, [t.id, c.id]);
     }
   }
-  const busy = tasks.filter((t) => !t.hands_off && t.owner !== 'Everyone');
+  const busy = ahead.filter((t) => !t.hands_off && t.owner !== 'Everyone');
   for (let i = 0; i < busy.length; i++) for (let j = i + 1; j < busy.length; j++) {
     const a = busy[i], b = busy[j];
     if (a.owner === b.owner && a.start < b.start + b.minutes && b.start < a.start + a.minutes) {
       add('block', 'overlap', `${a.owner === 'You' ? 'You are' : `${a.owner} is`} booked twice: “${a.title}” and “${b.title}”.`, [a.id, b.id]);
     }
   }
-  return { problems: out, spend, left: budget?.data.left ?? null, ok: !out.some((p) => p.level === 'block') };
+  return { problems: out, spend, spent, left: budget?.data.left ?? null, ok: !out.some((p) => p.level === 'block') };
 }
 
 const str = (v, max) => {
@@ -115,7 +117,7 @@ export function priceIsStated(cost, title, texts) {
 }
 
 /** Turns whatever the model wrote into a safe plan, or explains what is wrong with it. */
-export function validatePlan(raw, { state, crisis, seen, currency }) {
+export function validatePlan(raw, { state, crisis, seen, currency, now = null }) {
   const errors = [];
   if (!raw || typeof raw !== 'object') return { errors: ['The plan was not a JSON object.'] };
   const ids = new Set(state.tasks.map((t) => t.id));
@@ -127,11 +129,13 @@ export function validatePlan(raw, { state, crisis, seen, currency }) {
     const needs = ['reschedule', 'replace', 'cancel'].includes(a.kind);
     if (needs && !ids.has(a.target_task_id)) { errors.push(`${n}: target_task_id "${a.target_task_id}" does not exist.`); continue; }
     if (needs && state.tasks.find((t) => t.id === a.target_task_id).locked) { errors.push(`${n}: that task is locked and cannot change.`); continue; }
+    if (needs && state.tasks.find((t) => t.id === a.target_task_id).done) { errors.push(`${n}: that job is already done and cannot change.`); continue; }
     if (needs && touched.has(a.target_task_id)) { errors.push(`${n}: two actions change ${a.target_task_id}. Use one.`); continue; }
     if (needs) touched.add(a.target_task_id);
     const p = a.proposed ?? {};
     const start = p.start === undefined || p.start === null ? null : parseTime(p.start);
     if (p.start && start === null) errors.push(`${n}: start must look like "14:30".`);
+    if (now !== null && start !== null && start < now) errors.push(`${n}: it is already ${hhmm(now)}, so nothing can start at ${p.start}.`);
     if (a.kind === 'add' && (start === null || !str(p.title, 90))) { errors.push(`${n}: a new task needs a title and a start time.`); continue; }
     if (a.kind === 'reschedule' && start === null && !p.owner) { errors.push(`${n}: a reschedule needs a new start or owner.`); continue; }
     if (a.kind === 'replace' && !str(p.title, 90)) { errors.push(`${n}: a replacement needs a title.`); continue; }

@@ -29,6 +29,7 @@ Rules
 - First look up list_tasks, get_constraints and two or three focused recall_memories searches in one go. Then plan.
 - For anything that was lost, search memory for another way to have it ("main dish we can buy or cook", "dessert made at home", "someone else who drives", "another oven", "helps for free"). Replace it if you can. Cancel only when nothing else fits the money and the rules.
 - A replacement must do the same job as what was lost. A main dish is replaced by a main dish, a dessert by a dessert, a driver by a driver. Dessert is never dinner. Everybody at the table needs something they can eat, but one vegetarian does not make the whole meal vegetarian.
+- A job marked done has already happened. Leave it alone.
 - Work through every problem in the crisis, not only the first. If it says what time it is now, every task you change must start after that. A task that has already happened cannot be moved.
 - A cheaper way to do an unchanged task can pay for a replacement. If someone can do it for nothing, set its cost to 0.
 - Change as little as possible. Leave tasks alone if they still work. At most 7 actions. One action per task.
@@ -44,7 +45,7 @@ Rules
 
 function runTool(db, home, name, args, trace) {
   const state = readState(db, home.id);
-  if (name === 'list_tasks') return { tasks: state.tasks.map((t) => ({ id: t.id, title: t.title, start: hhmm(t.start), end: hhmm(t.start + t.minutes), minutes: t.minutes, cost: t.cost, owner: t.owner, food: t.food, hands_off: t.hands_off, locked: t.locked, paid: t.paid })) };
+  if (name === 'list_tasks') return { tasks: state.tasks.map((t) => ({ id: t.id, title: t.title, start: hhmm(t.start), end: hhmm(t.start + t.minutes), minutes: t.minutes, cost: t.cost, owner: t.owner, food: t.food, hands_off: t.hands_off, locked: t.locked, paid: t.paid, done: t.done })) };
   if (name === 'get_constraints') return { constraints: state.constraints.map((c) => ({ id: c.id, kind: c.kind, text: c.text })) };
   if (name === 'recall_memories') return recall(db, home.id, String(args.query ?? '').slice(0, 200), trace);
   if (name === 'get_previous_plan') {
@@ -58,7 +59,7 @@ function runTool(db, home, name, args, trace) {
  * Runs one rescue. `say` receives live progress for the screen.
  * Saves a proposal and returns it. Never changes tasks or constraints.
  */
-export async function rescue(db, home, crisis, { say = () => {}, kind = 'crisis', askModel = ask } = {}) {
+export async function rescue(db, home, crisis, { say = () => {}, kind = 'crisis', now = null, askModel = ask } = {}) {
   const trace = randomUUID().slice(0, 8);
   const t0 = Date.now();
   const state = readState(db, home.id);
@@ -66,7 +67,7 @@ export async function rescue(db, home, crisis, { say = () => {}, kind = 'crisis'
   let nudged = false;
   const steps = [];
   const step = (s) => { steps.push(s); say(s); };
-  const messages = [{ role: 'user', content: `What went wrong, in the family's own words:\n<crisis>\n${crisis}\n</crisis>` }];
+  const messages = [{ role: 'user', content: `What went wrong, in the family's own words:\n<crisis>\n${crisis}\n</crisis>${now === null ? '' : `\nToday is the day, and it is now ${hhmm(now)}. Nothing can start before that.`}` }];
   let plan = null, check = null, calls = 0, memoryVia = null, degraded = false;
 
   for (let turn = 0; turn < 7 && !plan; turn++) {
@@ -92,7 +93,7 @@ export async function rescue(db, home, crisis, { say = () => {}, kind = 'crisis'
       messages.push({ role: 'user', content: `Tool results:\n${JSON.stringify(results.map(({ t, r }) => ({ tool: t.name, query: t.query, ...r })))}` });
       continue;
     }
-    const v = validatePlan(out.plan ?? out, { state, crisis, seen, currency: home.currency });
+    const v = validatePlan(out.plan ?? out, { state, crisis, seen, currency: home.currency, now });
     const issues = [...v.errors];
     let c = null;
     if (v.plan) {

@@ -18,4 +18,5 @@ for (const h of homes) {
 }
 // Desks nobody has opened for a month are thrown away, with everything in them.
 const gone = db.prepare('DELETE FROM homes WHERE seen_at<?').run(new Date(Date.now() - 30 * 864e5).toISOString()).changes;
+db.prepare('DELETE FROM owners WHERE created_at<? AND id NOT IN (SELECT owner_id FROM homes WHERE owner_id IS NOT NULL)').run(new Date(Date.now() - 30 * 864e5).toISOString());
 log('round', { homes: homes.length, sealed, gone });

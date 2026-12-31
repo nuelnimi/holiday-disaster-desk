@@ -105,26 +105,25 @@ test('allergy, double booking and borrowed car rules', () => {
 test('memory search finds the right thing without Pinecone', () => {
   const { db, home } = fresh(); assert.equal(localSearch(store.listMemories(db, home.id), 'homemade trifle dessert')[0].id, 'mem_trifle');
 });
-test('two visitors never see each other, other sites cannot press buttons, no model is said plainly', async () => {
-  const db = store.openDb(':memory:'); const srv = makeServer({ db }); await new Promise((r) => srv.listen(0, r)); const u = `http://127.0.0.1:${srv.address().port}`;
-  const enter = async () => (await fetch(u + '/api/state')).headers.get('set-cookie').split(';')[0];
+test('two visitors never see each other, other sites cannot press buttons, no model is said plainly', async (t) => {
+  const db = store.openDb(':memory:'); const srv = makeServer({ db }); t.after(() => { srv.close(); srv.closeAllConnections(); }); await new Promise((r) => srv.listen(0, r)); const u = `http://127.0.0.1:${srv.address().port}`;
+  const enter = async () => (await fetch(u + '/api/state?demo')).headers.get('set-cookie').split(';')[0];
   const post = (p, c, b, h = {}) => fetch(u + p, { method: 'POST', headers: { cookie: c, 'content-type': 'application/json', ...h }, body: JSON.stringify(b) });
   const [a, b] = [await enter(), await enter()];
-  await post('/api/memory', a, { text: 'The spare key is under the gnome' });
+  assert.equal((await post('/api/memory', a, { text: 'The spare key is under the gnome' }, { 'x-desk': 'demo' })).status, 200); assert.equal((await post('/api/memory', a, { text: 'No holiday is open yet' })).status, 409);
   assert.ok(!(await (await fetch(u + '/api/state', { headers: { cookie: b } })).text()).includes('gnome'));
   assert.equal((await post('/api/undo', a, {}, { origin: 'https://evil.example' })).status, 403);
   assert.equal((await post('/api/undo', '', {})).status, 401);
   assert.equal((await fetch(u + '/../server/db.js')).status, 404);
-  assert.match(await (await post('/api/crisis', a, { text: CRISIS })).text(), /not plugged in/);
-  srv.close(); srv.closeAllConnections();
+  assert.match(await (await post('/api/crisis', a, { text: CRISIS }, { 'x-desk': 'demo' })).text(), /not plugged in/);
 });
 
 test('approve, receipt and undo work through the real web address', async (t) => {
-  const { db } = fresh(), server = makeServer({ db, askModel: script(LOOK, GOOD) }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => server.close());
-  const base = `http://127.0.0.1:${server.address().port}`, first = await fetch(`${base}/api/state`), cookie = first.headers.get('set-cookie').split(';')[0], before = (await first.json()).tasks;
-  const post = (p, b = {}) => fetch(base + p, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  const { db } = fresh(), server = makeServer({ db, askModel: script(LOOK, GOOD) }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => { server.close(); server.closeAllConnections(); });
+  const base = `http://127.0.0.1:${server.address().port}`, first = await fetch(`${base}/api/state?demo`), cookie = first.headers.get('set-cookie').split(';')[0], before = (await first.json()).tasks;
+  const post = (p, b = {}) => fetch(base + p, { method: 'POST', headers: { cookie, 'x-desk': 'demo', 'content-type': 'application/json' }, body: JSON.stringify(b) });
   const lines = (await (await post('/api/crisis', { text: CRISIS })).text()).trim().split('\n').map((l) => JSON.parse(l)), p = lines.at(-1).proposal; assert.ok(p, JSON.stringify(lines.at(-1)));
   const yes = await post('/api/approve', { proposal_id: p.id, idempotency_key: 'web' }); assert.equal(yes.status, 200); const s = (await yes.json()).state; assert.equal(s.receipts.length, 1); assert.equal(s.sweater.length, 1); assert.notDeepEqual(s.tasks, before);
-  assert.equal((await fetch(`${base}/api/receipt/${s.receipts[0].id}.txt`, { headers: { cookie } })).status, 200);
+  assert.equal((await fetch(`${base}/api/receipt/${s.receipts[0].id}.txt?demo`, { headers: { cookie } })).status, 200);
   const no = await post('/api/undo'); assert.equal(no.status, 200); assert.deepEqual((await no.json()).state.tasks, before);
 });

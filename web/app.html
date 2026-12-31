@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My holiday, The Holiday Disaster Desk</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ebe7ec">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./app/app.css">
+</head>
+<body class="app" data-ugly="1">
+<a class="skip" href="#view">Skip to your day</a>
+<header class="top"></header>
+<main id="view" tabindex="-1"><p class="wait">Waking Purl up</p></main>
+<nav class="dock" aria-label="App" hidden>
+  <a href="#today">Today</a><a href="#plan">Plan</a>
+  <button class="panic" type="button" data-do="ask"><span><em>Something went wrong</em><b>Help!</b></span></button>
+  <a href="#family">Family</a><a href="#sweater">Sweater</a>
+</nav>
+<div class="toast" role="status" aria-live="polite"></div>
+<div class="ticker" aria-hidden="true"><div></div></div><div class="snow" aria-hidden="true"></div>
+<dialog class="dlg" id="dlg" aria-labelledby="dlg-t"><form></form></dialog>
+<dialog class="dlg ask-dlg" id="ask" aria-labelledby="ask-t"><div></div></dialog>
+<script type="module" src="./app/main.js"></script>
+</body>
+</html>

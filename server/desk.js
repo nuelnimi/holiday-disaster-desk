@@ -113,7 +113,7 @@ export const sweater = (db, home) =>
 
 /** The job most likely to ruin the day: costly, long, and resting on one person or shop. */
 export function weakestTask(tasks) {
-  const open = tasks.filter((t) => !t.locked && !t.paid && !t.hands_off);
+  const open = tasks.filter((t) => !t.locked && !t.paid && !t.done && !t.hands_off);
   const score = (t) => (t.cost ?? 4000) / 1000 + t.minutes / 15 + (/collect|pick up|airport|deliver/i.test(t.title) ? 6 : 0);
   return open.sort((a, b) => score(b) - score(a))[0] ?? null;
 }
@@ -125,7 +125,8 @@ export function morningNote(db, home) {
   const s = readState(db, home.id);
   const c = checkState(s, home.currency);
   const w = weakestTask(s.tasks);
-  const parts = [`${s.tasks.length} jobs on the list, ${money(home.currency, c.spend)} still to pay.`];
+  const todo = s.tasks.filter((t) => !t.done && !t.locked).length;
+  const parts = [`${todo} job${todo === 1 ? '' : 's'} still to do, ${money(home.currency, c.spend)} still to pay.`];
   parts.push(c.problems.length ? `I am worried about this: ${c.problems[0].text}` : 'Nothing clashes. I checked twice.');
   if (w) parts.push(`If anything goes wrong today it will be “${w.title}”.`);
   const body = parts.join(' ');

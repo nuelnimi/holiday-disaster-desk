@@ -1,6 +1,7 @@
 // The working desk. Shows the day, the plan on top of it, and asks before anything changes.
 import gsap from 'gsap';
-import { get, post, crisis } from './api.js';
+import { get, post, crisis, desk } from './api.js';
+desk.demo = true;
 import { bandRows, cloth } from './knit.js';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +61,7 @@ export function createDesk({ purl, world, onState }) {
   }
   function drawRec(print) {
     const r = S.receipts; if (!r.length) { rec.innerHTML = '<p class="hint">No receipts yet. Fix a disaster and one prints here.</p>'; return; }
-    rec.innerHTML = r.map((x, i) => `${i ? '' : '<div class="slot"></div>'}<div class="roll"><article class="paper ${x.status === 'superseded' ? 'void' : ''}" data-id="${x.id}"><h3>Disaster averted</h3><p class="c">Receipt ${x.number}, ${esc(x.body.event)}</p><div class="kn" style="${strip(S.motifs?.[x.revision_id] ?? 'star', 4)}"></div><p><b>What went wrong</b><br>${esc(x.body.crisis)}</p><hr><ul>${x.body.lines.map((l) => `<li><b>${esc(l.text)}</b><br>${esc(l.why)}</li>`).join('')}</ul><hr><p class="tot"><span>Still to pay</span><span>${esc(x.body.spend)}</span></p>${x.body.left ? `<p class="tot"><span>Left over</span><span>${esc(x.body.left)}</span></p>` : ''}</article></div><div class="rc-act"><button class="plain" data-print="${x.id}">Print</button><a class="plain" style="text-decoration:none" href="/api/receipt/${x.id}.txt" download>Download</a>${x.revision_id === S.sweater.at(-1)?.id ? '<button class="undo" data-act="undo">Oh no, undo</button>' : ''}</div>`).join('');
+    rec.innerHTML = r.map((x, i) => `${i ? '' : '<div class="slot"></div>'}<div class="roll"><article class="paper ${x.status === 'superseded' ? 'void' : ''}" data-id="${x.id}"><h3>Disaster averted</h3><p class="c">Receipt ${x.number}, ${esc(x.body.event)}</p><div class="kn" style="${strip(S.motifs?.[x.revision_id] ?? 'star', 4)}"></div><p><b>What went wrong</b><br>${esc(x.body.crisis)}</p><hr><ul>${x.body.lines.map((l) => `<li><b>${esc(l.text)}</b><br>${esc(l.why)}</li>`).join('')}</ul><hr><p class="tot"><span>Still to pay</span><span>${esc(x.body.spend)}</span></p>${x.body.left ? `<p class="tot"><span>Left over</span><span>${esc(x.body.left)}</span></p>` : ''}</article></div><div class="rc-act"><button class="plain" data-print="${x.id}">Print</button><a class="plain" style="text-decoration:none" href="/api/receipt/${x.id}.txt?demo" download>Download</a>${x.revision_id === S.sweater.at(-1)?.id ? '<button class="undo" data-act="undo">Oh no, undo</button>' : ''}</div>`).join('');
     if (print) { const p = $('.paper', rec); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) gsap.from(p, { yPercent: -101, duration: 2.3, ease: 'steps(26)' }); }
   }
   function drawFoot() {
