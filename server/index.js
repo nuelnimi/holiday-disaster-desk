@@ -7,19 +7,20 @@ import * as hol from './holiday.js';
 import { draft, wholePlan } from './draft.js';
 import { rescue } from './agent.js';
 import { call, status } from './connectors.js';
-import { whichModel } from './model.js';
+import { hear, whichModel } from './model.js';
+import * as alerts from './alerts.js';
 import { sync } from './memory.js';
 import { checkState, parseTime } from './rules.js';
 import { log } from './log.js';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8' };
 const PAGES = { '/': 'index.html', '/app': 'app.html', '/family': 'app.html' };
 const HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), geolocation=(), microphone=(self)',
   'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
 
 class Http extends Error { constructor(code, message, extra) { super(message); this.status = code; this.extra = extra; } }
 
-export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} } = {}) {
+export function makeServer({ db, dist = resolve('dist'), askModel, askEars, limits = {}, rounds } = {}) {
   const L = { plansPerHome: 20, plansPerDay: 400, homesPerIp: 20, ...limits };
   const hits = new Map();
   const take = (key, max, ms) => {
@@ -42,7 +43,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
   const setKey = (req, key) => `desk=${key}; Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
 
   /** What the person has: their holidays, and what is plugged in. The open holiday is added when there is one. */
-  const lobby = async (owner) => { const m = await whichModel(); return { holidays: store.listHomes(db, owner.id), status: { ...(await status()), thinks_with: m?.name ?? null }, visitors: store.count(db, 'homes'), averted: store.count(db, 'averted') }; };
+  const lobby = async (owner) => { const m = await whichModel(), st = await status(); return { holidays: store.listHomes(db, owner.id), status: { ...st, hears: st.hears || !!askEars, thinks_with: m?.name ?? null }, alerts: alerts.alertsOf(db, owner.id, { mail: st.mail }), visitors: store.count(db, 'homes'), averted: store.count(db, 'averted') }; };
   const fullState = async (home, owner) => {
     if (!home) return { home: null, ...(await lobby(owner)) };
     const h = store.getHome(db, home.id), s = store.readState(db, h.id);
@@ -138,13 +139,33 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
     },
     'POST /api/memory/forget': does((home, b) => db.prepare('DELETE FROM memories_local WHERE home_id=? AND id=?').run(home.id, String(b.id))),
     'POST /api/worry': does((home) => desk.morningNote(db, store.getHome(db, home.id))),
-    'POST /api/listen': async ({ home, req }) => {
-      if (!(await status()).deepgram) throw new Http(503, 'Purl’s ears are not connected. Typing works.');
-      if (!take(`v:${home.id}`, 20, 36e5)) throw new Http(429, 'That is a lot of shouting. Try typing.');
-      const body = await readBody(req, 6_000_000);
-      const r = await call('deepgram', '/v1/listen?model=nova-3&smart_format=true', { body, headers: { 'content-type': req.headers['content-type'] ?? 'audio/webm' }, timeout: 40_000 });
-      return { text: (await r.json()).results?.channels?.[0]?.alternatives?.[0]?.transcript ?? '' };
+    'POST /api/listen': async ({ owner, req }) => {
+      const st = await status(); if (!st.hears && !askEars) throw new Http(503, 'Purl’s ears are not connected. Typing works.');
+      if (!take(`v:${owner.id}`, 30, 36e5) || !take('v:all', 400, 864e5)) throw new Http(429, 'Purl’s ears need a rest. Typing still works.');
+      const body = await readBody(req, 4_000_000); if (body.length < 2000 || body.toString('latin1', 0, 4) !== 'RIFF') throw new Http(400, 'That recording was empty. Try again.');
+      try {
+        if (!st.deepgram) return { text: await hear(body, 'listen', askEars) };
+        const r = await call('deepgram', '/v1/listen?model=nova-3&smart_format=true&detect_language=true', { body, headers: { 'content-type': 'audio/wav' }, timeout: 40_000 });
+        return { text: (await r.json()).results?.channels?.[0]?.alternatives?.[0]?.transcript ?? '' };
+      } catch (e) { log('listen_failed', { why: e.message }); throw new Http(502, e.code === 'model_busy' ? 'Google’s AI is very busy right now. Try again in a minute, or type it.' : 'Purl could not make that out. Try again, or type it.'); }
     },
+    'POST /api/alerts/device': async ({ home, owner, req }) => {
+      const b = await json(req); if (!take(`a:${owner.id}`, 20, 36e5)) throw new Http(429, 'Slow down a little.');
+      const sub = alerts.addDevice(db, owner.id, b), lead = alerts.alertsOf(db, owner.id).lead; rounds?.poke();
+      const code = await alerts.hello(db, sub, lead).catch((e) => { log('push_failed', { why: e.message }); return 0; });
+      if (!(code >= 200 && code < 300)) { alerts.dropDevice(db, owner.id, sub.endpoint); throw new Http(502, 'Your browser said yes, but the first notification did not go through. Try again in a minute.'); }
+      return fullState(home, owner);
+    },
+    'POST /api/alerts/device/off': async ({ home, owner, req }) => { alerts.dropDevice(db, owner.id, (await json(req)).endpoint); return fullState(home, owner); },
+    'POST /api/alerts/lead': async ({ home, owner, req }) => { alerts.setLead(db, owner.id, (await json(req)).lead); return fullState(home, owner); },
+    'POST /api/alerts/email': async ({ home, owner, req }) => {
+      if (!(await status()).mail) throw new Http(503, 'Email is not connected yet. Notifications on this device work.');
+      const b = await json(req), to = String(b.email ?? '').trim().toLowerCase();
+      if (!take(`m:${owner.id}`, 5, 36e5) || !take(`m:${ip(req)}`, 8, 36e5) || !take(`m:${to}`, 3, 36e5) || !take('m:all', 60, 864e5)) throw new Http(429, 'That is a lot of codes. Try again in an hour.');
+      await alerts.askMail(db, owner.id, b); return fullState(home, owner);
+    },
+    'POST /api/alerts/email/code': async ({ home, owner, req }) => { alerts.proveMail(db, owner.id, (await json(req)).code); return fullState(home, owner); },
+    'POST /api/alerts/email/off': async ({ home, owner }) => { alerts.forgetMail(db, owner.id); return fullState(home, owner); },
     'POST /api/speak': async ({ home, req, res }) => {
       if (!(await status()).deepgram) throw new Http(503, 'Purl’s voice is not connected.');
       if (!take(`s:${home.id}`, 20, 36e5)) throw new Http(429, 'Purl has lost her voice for a bit.');
@@ -167,6 +188,11 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
     const url = new URL(req.url, 'http://x'); const t0 = Date.now();
     try {
       if (url.pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true}'); }
+      if (url.pathname === '/stop') { // the link at the bottom of an email. Looking at it changes nothing, because mail scanners open links.
+        const t = url.searchParams.get('t'), done = req.method === 'POST' && alerts.stopMail(db, t);
+        res.writeHead(req.method === 'POST' && !done ? 404 : 200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8' });
+        return res.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Reminder emails</title><body style="font:17px/1.5 system-ui;max-width:26em;margin:18vh auto;padding:0 20px;text-align:center"><h1 style="font-size:26px">${done ? 'Stopped. No more emails.' : req.method === 'POST' ? 'That link does not work.' : 'Stop reminder emails?'}</h1>${req.method === 'POST' ? '<p><a href="/app">Back to my day</a></p>' : '<form method="post"><button style="font:600 16px system-ui;padding:13px 24px;border:0;border-radius:99px;background:#211d26;color:#fff;cursor:pointer">Stop them</button></form>'}`);
+      }
       if (!url.pathname.startsWith('/api/')) { if (req.method !== 'GET' && req.method !== 'HEAD') throw new Http(405, 'No.'); return file(res, decodeURIComponent(url.pathname)); }
       const receipt = /^\/api\/receipt\/(rcp_\w+)\.txt$/.exec(url.pathname);
       const run = receipt ? true : routes[`${req.method} ${url.pathname}`];
@@ -176,7 +202,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
       // The family link opens one day for anyone who has it. It needs no cookie and gives no money, notes or plans.
       if (url.pathname.startsWith('/api/family')) {
         if (!take(`f:${ip(req)}`, 600, 36e5)) throw new Http(429, 'Slow down a little.');
-        const b = await json(req), fam = hol.family(db, b.t); if (url.pathname === '/api/family/done') hol.tickTask(db, fam, b);
+        const b = await json(req), fam = hol.family(db, b.t); if (url.pathname === '/api/family/done') { hol.tickTask(db, fam, b); const t = b.done && store.listTasks(db, fam.id).find((x) => x.id === b.id); if (t) alerts.ticked(db, fam, t).catch?.(() => {}); rounds?.poke(); }
         res.writeHead(200, { ...HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(hol.familyView(db, fam)));
       }
       let owner = store.ownerByKey(db, keyOf(req)), cookie;
@@ -188,7 +214,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
       // The front page plays with a made-up family. The app opens your own holiday.
       const demo = req.headers['x-desk'] === 'demo' || url.searchParams.has('demo');
       const home = demo ? store.sampleHome(db, owner.id) : owner.active ? store.touchHome(db, owner.active) : null;
-      if (!home && !receipt && !/^\/api\/(state|holiday|device|plan$)/.test(url.pathname)) throw new Http(409, 'Make a holiday first.');
+      if (!home && !receipt && !/^\/api\/(state|holiday|device|alerts|plan$|listen$)/.test(url.pathname)) throw new Http(409, 'Make a holiday first.');
       if (receipt && !home) throw new Http(404, 'No such receipt.');
       if (receipt) {
         const r = desk.listReceipts(db, home.id).find((x) => x.id === receipt[1]);
@@ -197,6 +223,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
         return res.end(desk.receiptText(r.body, r.status));
       }
       const out = await run({ home, owner, req, res, give: (key) => { cookie = setKey(req, key); } });
+      if (req.method === 'POST') rounds?.poke();
       if (res.headersSent) return;
       res.writeHead(200, { ...HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store', ...(cookie && { 'set-cookie': cookie }) });
       res.end(JSON.stringify(out));
@@ -213,5 +240,5 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const db = store.openDb(process.env.DB_PATH ?? 'data/desk.db');
   const port = Number(process.env.PORT ?? 8080);
-  makeServer({ db }).listen(port, '0.0.0.0', () => log('open', { port }));
+  makeServer({ db, rounds: alerts.startRounds(db) }).listen(port, '0.0.0.0', () => log('open', { port }));
 }

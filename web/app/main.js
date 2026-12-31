@@ -4,6 +4,8 @@ import { get, post, crisis } from '../api.js';
 import { savePicture } from '../sweaterpic.js';
 import * as view from './views.js';
 import { wireBoard } from './board.js';
+import { talkButton, wireTalk } from '../talk.js';
+import * as remind from './remind.js';
 import { startHtml, wireStart, load } from './start.js';
 import { $, $$, esc, clock, hhmm, people, still, isoDay, minutesNow, readLine, freeSlot, longDate, cap, cars, plural, TAGS, span } from './ui.js';
 
@@ -21,7 +23,7 @@ const oops = (e) => { toast(e.message, { bad: true }); mood('oops', 2200); };
 const ROUTES = ['today', 'plan', 'family', 'sweater', 'fix', 'new', 'notes']; const go = (r) => { if (location.hash === `#${r}`) draw(); else location.hash = r; };
 const route = () => { const r = location.hash.slice(1); if (!S?.home) return 'new'; if (r === 'fix' && !ui.plan) return 'today'; return ROUTES.includes(r) ? r : 'today'; };
 function drawTop(r) {
-  const own = S.holidays.filter((h) => !h.sample).length; top.innerHTML = `<a class="mark" href="/" aria-label="The Holiday Disaster Desk, front page"><img src="/icon.svg" alt="" width="30" height="30">The Holiday Disaster Desk</a>${S.home && r !== 'new' ? `<button class="which" data-do="holidays" aria-haspopup="dialog">${esc(S.event.name)}</button><button class="plain sm set" data-do="settings" aria-label="Settings for this holiday">${cars.gear}Settings</button>` : own || S.home ? '<a class="plain sm" href="#today">Back to my day</a>' : ''}<button class="ugly" data-do="ugly" aria-pressed="${document.body.dataset.ugly === '2'}"><i aria-hidden="true"></i><span>Uglier</span></button>`;
+  const own = S.holidays.filter((h) => !h.sample).length; top.innerHTML = `<a class="mark" href="/" aria-label="The Holiday Disaster Desk, front page"><img src="/icon.svg" alt="" width="30" height="30">The Holiday Disaster Desk</a>${S.home && r !== 'new' ? `<button class="which" data-do="holidays" aria-haspopup="dialog">${esc(S.event.name)}</button><button class="plain sm bell ${S.alerts.devices || S.alerts.email_ok ? 'on' : ''}" data-do="reminders" aria-label="Reminders">${cars.bell}<span>Reminders</span></button><button class="plain sm set" data-do="settings" aria-label="Settings for this holiday">${cars.gear}Settings</button>` : own || S.home ? '<a class="plain sm" href="#today">Back to my day</a>' : ''}<button class="ugly" data-do="ugly" aria-pressed="${document.body.dataset.ugly === '2'}"><i aria-hidden="true"></i><span>Uglier</span></button>`;
 }
 let shown = '';
 function draw() {
@@ -40,7 +42,8 @@ async function take(s, { redraw = true } = {}) {
   if (ui.tag && !S.tasks?.some((t) => t.tag === ui.tag)) ui.tag = ''; if (redraw) draw();
 }
 const act = async (path, body, done) => { try { const s = await post(path, body); await take(s.state ?? s); done?.(s); return s; } catch (e) { draw(); oops(e); return null; } };
-addEventListener('hashchange', () => { if (guest === null && S) { if (location.hash !== '#notes') ui.draft = null; draw(); } });
+const helped = () => { if (location.hash !== '#help' || !S?.home) return false; history.replaceState(null, '', '/app#today'); if (dlg.open) dlg.close(); draw(); if (!askDlg.open) ask(); return true; };
+addEventListener('hashchange', () => { if (helped()) return; if (guest === null && S) { if (location.hash !== '#notes') ui.draft = null; draw(); } });
 
 // ---- changing jobs ----
 function move(t, to) {
@@ -51,9 +54,9 @@ function tick(id) { const t = S.tasks.find((x) => x.id === id), done = !t.done; 
 
 // ---- small forms in a dialog ----
 let onSave = null; const f = $('form', dlg);
-function openForm(html, save) { f.innerHTML = html; onSave = save; dlg.showModal(); }
+function openForm(html, save) { f.innerHTML = html; onSave = save; if (!dlg.open) dlg.showModal(); }
 const field = (label, input) => `<label>${label}${input}</label>`, buttons = (save, left = '') => `<p class="err" role="alert"></p><div class="dlg-row">${left}<span></span><button class="plain" type="button" data-close>Cancel</button><button class="go">${save}</button></div>`;
-f.addEventListener('submit', async (e) => { e.preventDefault(); const go1 = $('.go', f); go1.disabled = true; try { await onSave(Object.fromEntries(new FormData(f)), f); dlg.close(); } catch (x) { $('.err', f).textContent = x.message; } go1.disabled = false; });
+f.addEventListener('submit', async (e) => { e.preventDefault(); const go1 = $('.go', f); go1.disabled = true; try { if ((await onSave(Object.fromEntries(new FormData(f)), f)) !== false) dlg.close(); } catch (x) { $('.err', f).textContent = x.message; } go1.disabled = false; });
 for (const d of [dlg, askDlg]) d.addEventListener('click', (e) => { if ((e.target === d && !busy) || e.target.closest('[data-close]')) d.close(); }); askDlg.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); }); askDlg.addEventListener('close', () => { nook?.into($('.slot-purl', main)); });
 const saveWith = (path) => async (b) => take(await post(path, b));
 
@@ -70,6 +73,9 @@ const settingsForm = () => { if (dlg.open) dlg.close(); const m = S.tasks.find((
 const budgetForm = () => { const c = S.check; openForm(`<h3 id="dlg-t">The budget</h3>${field(`How much is there for the whole day, in ${esc(S.currency)}?`, `<input name="total" type="number" min="0" inputmode="numeric" required value="${c.left === null ? '' : c.left + c.spent}">`)}<p class="hint">Purl never plans past it. Jobs you tick off count as paid.</p>${buttons('Save')}`, saveWith('/api/budget')); };
 const personForm = () => openForm(`<h3 id="dlg-t">Who is helping?</h3>${field('Name', '<input name="name" required maxlength="24" autocomplete="off">')}${buttons('Add')}`, saveWith('/api/person'));
 const hoursForm = (name) => { const h = people(S).find((p) => p.name === name)?.hours?.data ?? {}; openForm(`<h3 id="dlg-t">When ${name === 'You' ? 'are you' : `is ${esc(name)}`} free?</h3><div class="two">${field('From', `<input name="from" type="time" value="${h.from ? hhmm(h.from) : ''}">`)}${field('Until', `<input name="until" type="time" value="${h.until ? hhmm(h.until) : ''}">`)}</div><p class="hint">Leave both empty for all day.</p>${buttons('Save')}`, (b) => saveWith('/api/hours')({ ...b, name })); };
+async function remindForm(other = false, bad = '') {
+  const state = await remind.deviceState(S.alerts); openForm(remind.html(S, state, other), async (b) => { await take(await post(b.code ? '/api/alerts/email/code' : '/api/alerts/email', b.code ? { code: b.code } : { email: b.email, zone: Intl.DateTimeFormat().resolvedOptions().timeZone })); if (b.code) { mood('joy', 1500); toast('Purl can email you now.'); } await remindForm(); $('input', f)?.focus(); return false; }); $('.err', f).textContent = bad;
+}
 const holidaysForm = () => { openForm(`<h3 id="dlg-t">Your holidays</h3><ul class="hols">${S.holidays.map((h) => `<li><button type="button" data-do="open" data-id="${h.id}" ${h.id === S.home ? 'aria-current="true"' : ''}><b>${esc(h.name)}</b><span>${h.sample ? 'A made-up family, for trying things' : longDate(h.date)}</span></button></li>`).join('')}</ul><div class="dlg-row">${S.holidays.some((h) => h.sample) ? '' : '<button class="link" type="button" data-do="sample">See a made-up one</button>'}<button class="link only-m" type="button" data-do="settings">Settings</button><span></span><button class="plain" type="button" data-close>Close</button><button class="go" type="button" data-do="new">Plan another</button></div>`, null); };
 
 // ---- when something goes wrong ----
@@ -77,9 +83,9 @@ function examples() { if (S.sample) return ['Aunt Ruth arrives at 3 p.m. instead
   const J = view.jobs(S).filter((t) => !t.done), big = [...J].sort((a, b) => (b.cost ?? 0) + b.minutes - (a.cost ?? 0) - a.minutes)[0], h = J.find((t) => t.owner !== 'You'), out = []; if (big) out.push([`“${big.title}” fell through`, `“${big.title}” has fallen through completely. We need another way.`]); if (h) out.push([`${h.owner} cannot come`, `${h.owner} cannot come today and cannot do any of their jobs.`]); if (J.length > 1) out.push(['We are an hour late', 'Everything is running one hour late, but the big moment cannot move.']); return out; }
 function ask(text = '') {
   if (!S.home || busy) return; const E = examples();
-  $('div', askDlg).innerHTML = `<div class="ask-top"><div class="slot-purl" data-crop="bust"></div><div class="bubble"><p>Tell me. I have seen worse.</p></div></div><form class="ask"><h2 id="ask-t">What went wrong?</h2><textarea id="crisis" rows="3" maxlength="800" required aria-labelledby="ask-t" placeholder="Grandma is two hours early and the bakery has no cake…">${esc(text)}</textarea><div class="egs">${E.map((x, i) => `<button type="button" data-eg="${i}">${esc(x[0])}</button>`).join('')}</div><p class="err" role="alert"></p><div class="ask-row"><button class="go red">Fix this</button><button class="mic" type="button" ${S.status.deepgram && navigator.mediaDevices ? '' : 'hidden'}><span>Hold to talk</span></button><button class="link" type="button" data-close>Never mind</button></div></form>`;
+  $('div', askDlg).innerHTML = `<div class="ask-top"><div class="slot-purl" data-crop="bust"></div><div class="bubble"><p>Tell me. I have seen worse.</p></div></div><form class="ask"><h2 id="ask-t">What went wrong?</h2><textarea id="crisis" rows="3" maxlength="800" required aria-labelledby="ask-t" placeholder="Grandma is two hours early and the bakery has no cake…">${esc(text)}</textarea><div class="egs">${E.map((x, i) => `<button type="button" data-eg="${i}">${esc(x[0])}</button>`).join('')}</div><p class="err" role="alert"></p><div class="ask-row"><button class="go red">Fix this</button>${talkButton('#crisis', S.status.hears)}<button class="link" type="button" data-close>Never mind</button></div></form>`;
   const box = $('#crisis'), form = $('.ask', askDlg); $('.egs', askDlg).onclick = (e) => { const b = e.target.closest('button'); if (b) { box.value = E[b.dataset.eg][1]; box.focus(); } }; form.onsubmit = (e) => { e.preventDefault(); if (box.value.trim().length < 8) { $('.err', askDlg).textContent = 'Tell her a little more.'; return; } run({ text: box.value.trim() }); };
-  box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } }; talk($('.mic', askDlg), box); askDlg.showModal(); nook?.into($('.slot-purl', askDlg)); mood('alarm', 1100); box.focus();
+  box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } }; askDlg.showModal(); nook?.into($('.slot-purl', askDlg)); mood('alarm', 1100); box.focus();
 }
 async function run(body) {
   if (busy) return; busy = true; const drill = !!body.drill; if (!askDlg.open) { $('div', askDlg).innerHTML = '<div class="ask-top"><div class="slot-purl" data-crop="bust"></div><div class="bubble"><p></p></div></div><div class="ask"></div>'; askDlg.showModal(); nook?.into($('.slot-purl', askDlg)); }
@@ -88,12 +94,6 @@ async function run(body) {
   try { await crisis({ ...body, ...(S.event.date === isoDay() ? { now: hhmm(minutesNow()) } : {}) }, add); const s = await get('/api/state'); busy = false; askDlg.close(); await take(s); if (drill) { toast('Purl sealed a plan B behind the glass.'); mood('joy', 1500); } else go('fix'); }
   catch (e) { busy = false; askDlg.close(); if (!drill) { ask(words); $('.err', askDlg).textContent = e.message; mood('oops', 2500); } else oops(e); }
 }
-function talk(mic, box) {
-  let on = false, rec = null; const label = (t) => { $('span', mic).textContent = t; };
-  mic.addEventListener('pointerdown', async (e) => { e.preventDefault(); mic.setPointerCapture(e.pointerId); on = true; try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); if (!on) return st.getTracks().forEach((t) => t.stop()); rec = new MediaRecorder(st); const parts = []; rec.ondataavailable = (x) => parts.push(x.data); rec.onstop = async () => { st.getTracks().forEach((t) => t.stop()); mic.classList.remove('on'); label('Listening back'); try { const r = await fetch('/api/listen', { method: 'POST', headers: { 'content-type': rec.mimeType }, body: new Blob(parts) }), j = await r.json(); if (!r.ok) throw new Error(j.error); box.value = j.text; say(j.text ? 'Did I hear that right?' : 'I could not hear that. Try again?'); } catch (x) { $('.err', askDlg).textContent = x.message; } label('Hold to talk'); }; rec.start(); mic.classList.add('on'); label('I am listening'); } catch { say('I cannot hear you without the microphone. Typing works too.'); } });
-  for (const x of ['pointerup', 'pointercancel']) mic.addEventListener(x, () => { on = false; if (rec?.state === 'recording') rec.stop(); });
-}
-
 // ---- every button ----
 const does = {
   ask: () => ask(), fixthis: (d) => ask(`There is a problem with my plan. ${d.text} Please sort it out.`), worry: () => run({ drill: true }),
@@ -104,6 +104,8 @@ const does = {
   tag(d) { ui.tag = ui.tag === d.tag ? '' : d.tag; draw(); }, me(d) { ui.me = d.name; drawGuest(); }, unrule: (d) => act('/api/rule/remove', { id: d.id }), forget: (d) => act('/api/memory/forget', { id: d.id }), share: (d) => act('/api/share', { on: !!d.on }), pick: (d, b) => b.select(),
   async copy(d, b) { const old = b.textContent; try { await navigator.clipboard.writeText(d.text); b.textContent = 'Copied'; setTimeout(() => { b.textContent = old; }, 1600); } catch { toast('Your browser would not copy it. Select it and copy by hand.', { bad: true }); } },
   async device() { const { token } = await post('/api/device'), link = `${location.origin}/app#open=${token}`; if (dlg.open) dlg.close(); openForm(`<h3 id="dlg-t">Open this on another device</h3><p>Send yourself this link and open it on your phone or laptop. It works once, for 15 minutes.</p><div class="line"><input readonly value="${esc(link)}" aria-label="Private link" data-do="pick"><button type="button" class="go" data-do="copy" data-text="${esc(link)}">Copy</button></div><p class="hint">It opens everything, money and notes too. For the family, use the family link instead.</p><div class="dlg-row"><span></span><button class="plain" type="button" data-close>Close</button></div>`, null); },
+  reminders: () => remindForm(), mailother: () => remindForm(true), async mailoff() { await take(await post('/api/alerts/email/off')); await remindForm(); }, async lead(d) { await take(await post('/api/alerts/lead', { lead: Number(d.n) })); await remindForm(); }, later() { try { localStorage.noNudge = 1; } catch { /* private window */ } draw(); },
+  async push(d, b) { b.disabled = true; let bad = ''; try { if (d.on) { const endpoint = await remind.turnOff(); await take(await post('/api/alerts/device/off', { endpoint })); } else { await take(await post('/api/alerts/device', await remind.turnOn(S.alerts.key))); mood('joy', 1500); } } catch (e) { bad = e.message; if (!d.on) await remind.turnOff().catch(() => {}); } await remindForm(false, bad); },
   see() { $('#worries')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' }); }, redraft() { ui.draft = null; draw(); }, ev(d, b) { const open = b.getAttribute('aria-expanded') === 'true'; b.setAttribute('aria-expanded', !open); b.dataset.lab ??= b.textContent; b.textContent = open ? b.dataset.lab : `${b.dataset.lab.split(':')[0]}: ${d.full}`; },
   async smash(d, b) { const g = b.closest('.glass'), w = g.clientWidth, h = g.clientHeight, svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); let p = ''; for (let i = 0; i < 15; i++) { let a = i / 15 * 6.28 + Math.random() * 0.3, x = w * 0.7, y = h * 0.5; p += `M${x} ${y}`; for (let j = 0; j < 4; j++) { x += Math.cos(a) * w * 0.16; y += Math.sin(a) * h * 0.3; a += Math.random() * 0.6 - 0.3; p += `L${x} ${y}`; } } svg.innerHTML = `<path d="${p}"/>`; g.append(svg); if (!still) { await gsap.fromTo(svg.firstChild, { strokeDasharray: 700, strokeDashoffset: 700 }, { strokeDashoffset: 0, duration: 0.35, ease: 'power3.out' }); await gsap.to(g, { y: 40, rotation: 3, opacity: 0, duration: 0.35, ease: 'power2.in' }); } ui.plan = S.drill; ui.off = new Set(); ui.check = (await post('/api/preview', { proposal_id: S.drill.id })).check; go('fix'); },
   async approve(d, b) { b.disabled = true; const keys = ui.plan.plan.actions.filter((a) => !ui.off.has(a.key)).map((a) => a.key), bands = S.sweater.map((x) => x.motif), motif = ui.plan.plan.motif, s = await act('/api/approve', { proposal_id: ui.plan.id, actions: keys, idempotency_key: `${ui.plan.id}:${keys.join()}` }); if (!s) return; ui.plan = null; go('sweater'); await new Promise((r) => setTimeout(r, 60)); mood('joy', 4500); say('Saved! I am knitting this one in. Your receipt is printing.'); if (nook && !still) { nook.purl.setBands(bands); const o = { k: 0 }; gsap.to(o, { k: 1, duration: 3, ease: 'none', delay: 0.3, onUpdate: () => nook.purl.knitBy(bands, motif, o.k), onComplete: () => nook.purl.setBands([...bands, motif]) }); } const p = $('.paper'); if (p && !still) { gsap.killTweensOf('.sheet > *'); gsap.set('.sheet > *', { clearProps: 'all' }); gsap.from(p, { yPercent: -101, duration: 2.3, ease: 'steps(26)' }); } },
@@ -151,7 +153,9 @@ function joining() {
 // ---- begin, and stay fresh while somebody is looking ----
 const fail = (e) => { main.innerHTML = `<div class="sheet blank"><p><b>The desk is closed.</b> ${esc(e.message)}</p><a class="plain" href="${guest === null ? '/app' : '/'}">${guest === null ? 'Try again' : 'What is this?'}</a></div>`; };
 if (guest !== null) { top.innerHTML = '<a class="mark" href="/">The Holiday Disaster Desk</a>'; post('/api/family', { t: guest }).then((x) => { F = x; drawGuest(); setTimeout(wake, 30); }).catch(fail); }
-else get('/api/state').then((s) => { told(); return take(s); }).then(joining).then(() => setTimeout(wake, 30)).catch(fail);
+else get('/api/state').then((s) => { told(); return take(s); }).then(joining).then(helped).then(() => setTimeout(wake, 30)).catch(fail);
+wireTalk((box, text, bad) => { if (box === '#crisis') { if (bad) $('.err', askDlg).textContent = text; else { $('.err', askDlg).textContent = ''; say(text); } } else toast(text, { bad }); });
+navigator.serviceWorker?.addEventListener('message', (e) => { if (typeof e.data?.go === 'string') { location.hash = e.data.go; } });
 setInterval(async () => {
   if (document.hidden || busy || dlg.open || askDlg.open) return;
   try { if (F) { const x = await post('/api/family', { t: guest }); if (JSON.stringify(x) !== JSON.stringify(F)) { F = x; drawGuest(); } } else if (S?.home) { const v = await get('/api/pulse'); if (`${S.home}:${v.version}` !== sig) await take(await get('/api/state')); } } catch { /* the next look will do */ }

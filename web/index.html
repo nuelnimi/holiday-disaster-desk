@@ -10,6 +10,7 @@
 <meta property="og:image" content="/og.png">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-full.png">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body data-ugly="1">
@@ -22,9 +23,9 @@
 <section class="hero" id="top">
   <div class="hero-copy">
     <h1><span class="sr">Your AI Christmas assistant plans the day, shares the jobs, guards the budget and fixes disasters.</span><span aria-hidden="true"><span class="keep">Your AI Christmas assistant</span><span class="swap"><span>plans the day.</span><span>shares the jobs.</span><span>guards the budget.</span><span data-fx="ring">fixes disasters.</span></span></span></h1>
-    <p class="lede">Meet Purl. Tell her about your Christmas and she writes the whole day: who does what, and when. If something goes wrong, she fixes the plan.</p>
+    <p class="lede">Meet Purl. Tell her about your Christmas, typed or out loud, and she writes the whole day: who does what, and when. If something goes wrong, she fixes the plan.</p>
     <form class="wish" novalidate><label class="sr" for="tell">Tell Purl about your Christmas</label><textarea id="tell" rows="2" maxlength="1200" placeholder="Christmas dinner at 7pm for eight. Ada and Tunde are helping. Mom cannot have nuts."></textarea>
-      <div class="tell-row"><div class="tell-egs" role="group" aria-label="Examples"><button type="button" data-eg="Christmas dinner at 7pm for eight people. Ada and Tunde are helping me. Mom cannot have nuts. I have ₦60,000.">Big family dinner</button><button type="button" data-eg="It is my first time hosting Christmas lunch, at 1pm for four people. Sam can help. I have $150.">First time hosting</button><button type="button" data-eg="New Year party at my house at 8pm for twenty friends. Kemi and Leo are helping. Leo cannot have dairy.">New Year party</button></div><button class="chaos" type="submit"><span>Plan my Christmas</span></button></div></form>
+      <div class="tell-row"><div class="tell-egs" role="group" aria-label="Examples"><button type="button" data-eg="Christmas dinner at 7pm for eight people. Ada and Tunde are helping me. Mom cannot have nuts. I have ₦60,000.">Big family dinner</button><button type="button" data-eg="It is my first time hosting Christmas lunch, at 1pm for four people. Sam can help. I have $150.">First time hosting</button><button type="button" data-eg="New Year party at my house at 8pm for twenty friends. Kemi and Leo are helping. Leo cannot have dairy.">New Year party</button></div><div class="tell-go"><button class="mic" type="button" data-talk="#tell" data-label="Talk" aria-label="Talk instead of typing" hidden><span>Talk</span></button><button class="chaos" type="submit"><span>Plan my Christmas</span></button></div></div></form>
     <p class="tell-note" role="status">No account needed. Nothing is saved until you say yes. <a href="#desk">See her fix a disaster</a></p>
   </div>
   <div class="hero-purl"></div>
@@ -62,7 +63,7 @@
           <label for="crisis">Tell Purl in your own words</label>
           <textarea id="crisis" rows="2" maxlength="800" placeholder="Aunt Ruth is early, the cake shop is sold out…"></textarea>
           <div class="egs"></div>
-          <div class="ask-row"><button class="chaos big" type="submit"><span>Fix this!</span></button><button class="mic" type="button" hidden><span>Hold to talk</span></button></div>
+          <div class="ask-row"><button class="chaos big" type="submit"><span>Fix this!</span></button><button class="mic" type="button" data-talk="#crisis" data-label="Talk" aria-label="Talk instead of typing" hidden><span>Talk</span></button></div>
         </form>
       </div></aside>
     </div>
@@ -84,8 +85,10 @@
     <div class="facts">
       <div><h3>She can only suggest</h3><p>Purl has tools to read and to propose. There is no tool that lets her change your day, pay or send a message. The yes button is yours.</p></div>
       <div><h3>Plain rules check her</h3><p>Money, allergies, double bookings and deadlines are checked by ordinary code. If a plan breaks a rule, it goes back to her with the reason.</p></div>
-      <div><h3>She never holds a key</h3><p>Purl lives on a Fly.io Sprite, her own small computer. Her memory and her model are reached through connectors, so no password is ever on her machine.</p></div>
-      <div><h3>She worries at night</h3><p>The Sprite sleeps when you do. Each morning it wakes, checks your day, and seals a plan B for the job most likely to go wrong.</p></div>
+      <div><h3>She never holds a key</h3><p>Purl lives on a Fly.io Sprite, her own small computer. Her model, her memory and her post office are reached through connectors, so their keys are never on her machine.</p></div>
+      <div><h3>She wakes up when you need her</h3><p>Her computer sleeps when nobody visits, and sets its own alarm for your next reminder. Each morning it also checks your day and seals a plan B.</p></div>
+      <div><h3>She forgets your voice</h3><p>When you press Talk, Google’s Gemini writes down your words. You check them first, and Purl does not keep the recording.</p></div>
+      <div><h3>She only writes if you ask</h3><p>Reminders are off until you turn them on. Email goes only to an address you have proved is yours, and one press stops it.</p></div>
     </div>
     <table class="board"><caption>What is plugged in right now</caption><tbody></tbody></table>
   </div>

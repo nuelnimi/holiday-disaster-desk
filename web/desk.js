@@ -1,5 +1,6 @@
 // The working desk. Shows the day, the plan on top of it, and asks before anything changes.
 import gsap from 'gsap';
+import { showMics } from './talk.js';
 import { get, post, crisis, desk } from './api.js';
 desk.demo = true;
 import { bandRows, cloth } from './knit.js';
@@ -12,7 +13,7 @@ const short = (t) => (t.length > 40 ? `${t.slice(0, 40).replace(/\s+\S*$/, '')}â
 const strip = (motif, st = 6) => { const c = cloth(bandRows(motif, 12), st * 2, Math.round(st * 1.72)); return `background-image:url(${c.toDataURL()});background-size:${c.width / 2}px ${c.height / 2}px`; };
 
 export function createDesk({ purl, world, onState }) {
-  let S = null, plan = null, off = new Set(), check = null, busy = false, voice = false;
+  let S = null, plan = null, off = new Set(), check = null, busy = false;
   const day = $('#p-day'), mem = $('#p-mem'), rec = $('#p-rec'), bubble = $('.bubble'), foot = $('.foot'), form = $('.ask'), box = $('#crisis');
   const money = (n) => `${S.currency}${Math.round(n).toLocaleString('en-US')}`;
   const say = (html, bad = false) => { bubble.classList.toggle('bad', bad); bubble.innerHTML = `<p>${html}</p>`; };
@@ -67,7 +68,7 @@ export function createDesk({ purl, world, onState }) {
   function drawFoot() {
     const n = S.sweater.length; foot.innerHTML = `<span>${n ? `${n} disaster${n === 1 ? '' : 's'} knitted into the sweater` : 'No disasters yet. Give it a minute.'}</span>${n ? '<button class="undo" data-act="undo">Oh no, undo</button>' : ''}`;
   }
-  function draw() { $('.bar-t').innerHTML = `${esc(S.event.name)}<small>${new Date(`${S.event.date}T12:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</small>`; drawDay(); drawMem(); drawRec(); drawFoot(); $('.mic').hidden = !S.status.deepgram || !navigator.mediaDevices; }
+  function draw() { $('.bar-t').innerHTML = `${esc(S.event.name)}<small>${new Date(`${S.event.date}T12:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</small>`; drawDay(); drawMem(); drawRec(); drawFoot(); showMics(S.status.hears); }
   function take(s, { keep } = {}) { S = s; S.motifs = { ...(S.motifs ?? {}), ...Object.fromEntries(s.sweater.map((b) => [b.id, b.motif])) }; if (!keep) { plan = s.proposal; off = new Set(); } if (plan) check = null; onState(S); }
   async function show(p) { plan = p; off = new Set(); check = (await post('/api/preview', { proposal_id: p.id })).check; draw(); tab('day'); say(esc(p.plan.summary) + (S.status.deepgram ? ' <button class="plain say" data-act="speak">Say it</button>' : '')); purl.setMood('offer'); gsap.from('.row.chg', { x: -26, opacity: 0, duration: .7, stagger: .09, ease: 'power3.out', clearProps: 'transform,opacity' }); }
 
@@ -118,10 +119,5 @@ export function createDesk({ purl, world, onState }) {
   f.addEventListener('click', async (e) => { if (e.target.closest('[data-close]')) dlg.close(); if (e.target.closest('.rm')) { plan = null; take({ ...(await post('/api/task/remove', { id: editing.id })), motifs: S.motifs }); draw(); dlg.close(); } });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
-  // hold to talk
-  const mic = $('.mic'); let recd = null;
-  mic.addEventListener('pointerdown', async (e) => { e.preventDefault(); mic.setPointerCapture(e.pointerId); voice = true; try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); if (!voice) return st.getTracks().forEach((t) => t.stop()); recd = new MediaRecorder(st); const parts = []; recd.ondataavailable = (x) => parts.push(x.data); recd.onstop = async () => { st.getTracks().forEach((t) => t.stop()); mic.classList.remove('on'); $('span', mic).textContent = 'Listening back'; try { const r = await fetch('/api/listen', { method: 'POST', headers: { 'content-type': recd.mimeType }, body: new Blob(parts) }), j = await r.json(); if (!r.ok) throw new Error(j.error); box.value = j.text; say(j.text ? 'Did I hear that right? Fix it if not, then press the button.' : 'I could not hear that. Try again?'); } catch (x) { oops(x); } $('span', mic).textContent = 'Hold to talk'; }; recd.start(); mic.classList.add('on'); $('span', mic).textContent = 'I am listening'; } catch { say('I cannot hear you without the microphone. Typing works too.'); } });
-  for (const x of ['pointerup', 'pointercancel']) mic.addEventListener(x, () => { voice = false; if (recd?.state === 'recording') recd.stop(); });
-
-  return { async load() { const s = await get('/api/state'); S = s; take(s); if (plan) { check = (await post('/api/preview', { proposal_id: plan.id })).check; say(esc(plan.plan.summary)); } draw(); return S; }, get state() { return S; }, get waiting() { return !!plan; }, get busy() { return busy; } };
+  return { say: (t, bad) => say(esc(t), bad), async load() { const s = await get('/api/state'); S = s; take(s); if (plan) { check = (await post('/api/preview', { proposal_id: plan.id })).check; say(esc(plan.plan.summary)); } draw(); return S; }, get state() { return S; }, get waiting() { return !!plan; }, get busy() { return busy; } };
 }

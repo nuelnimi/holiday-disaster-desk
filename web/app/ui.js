@@ -14,7 +14,7 @@ export const minutesNow = () => { const d = new Date(); return d.getHours() * 60
 export const sample = (cur, n) => `${cur}${(n * ({ '₦': 100, KSh: 50, '₹': 30, R: 10, '₵': 10 }[cur] ?? 1)).toLocaleString('en-US')}`;
 const ic = (p) => `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
 /** The few icons the app needs, all drawn with one line weight. */
-export const cars = { left: ic('M12 5l-5 5 5 5'), right: ic('M8 5l5 5-5 5'), plus: ic('M10 4v12M4 10h12'), minus: ic('M4 10h12'), x: ic('M6 6l8 8M14 6l-8 8'), gear: ic('M3 6h8M15 6h2M3 14h2M9 14h8M13 4v4M7 12v4'), cal: ic('M4 5h12v11H4zM4 9h12M7 3v3M13 3v3'), note: ic('M5 3h7l3 3v11H5zM8 9h4M8 12h4') };
+export const cars = { bell: ic('M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13zM8.5 17.5h3'), left: ic('M12 5l-5 5 5 5'), right: ic('M8 5l5 5-5 5'), plus: ic('M10 4v12M4 10h12'), minus: ic('M4 10h12'), x: ic('M6 6l8 8M14 6l-8 8'), gear: ic('M3 6h8M15 6h2M3 14h2M9 14h8M13 4v4M7 12v4'), cal: ic('M4 5h12v11H4zM4 9h12M7 3v3M13 3v3'), note: ic('M5 3h7l3 3v11H5zM8 9h4M8 12h4') };
 export const TAGS = ['food', 'travel', 'house', 'gifts', 'people'];
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 

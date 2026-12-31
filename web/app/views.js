@@ -2,6 +2,7 @@
 import { esc, clock, hhmm, people, yarnOf, span, plural, longDate, isoDay, minutesNow, cap, sample, cars, TAGS } from './ui.js';
 import { bandRows, cloth } from '../knit.js';
 import { boardHtml } from './board.js';
+import { talkButton } from '../talk.js';
 
 export const money = (S, n) => `${n < 0 ? '-' : ''}${S.currency}${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const pics = new Map();
@@ -56,6 +57,9 @@ function load(S) {
 }
 export const purlCard = (S, cls = '') => `<div class="purl-card ${cls}"><div class="bubble" role="status" aria-live="polite"><p>${esc(purlSays(S))}</p></div><div class="slot-purl" ${cls === 'bust' ? 'data-crop="bust"' : ''}></div></div>`;
 
+/** Offered once, on a real holiday that is still to come. */
+const nudgeCard = (S) => { let no = 0; try { no = localStorage.noNudge; } catch { /* private window */ } return S.sample || no || S.alerts.devices || S.alerts.email_ok || !jobs(S).length || S.event.date < isoDay() ? '' : `<div class="card nudge">${cars.bell}<p><b>Want a reminder before each job?</b><br>Purl can tell you on this device${S.alerts.can_mail ? ' or by email' : ''}.</p><button class="link" data-do="later">Not now</button><button class="go" data-do="reminders">Turn on</button></div>`; };
+
 export function today(S, ui) {
   const J = jobs(S), c = S.check, [big, small] = countdown(S), n = nextUp(S), m = moment(S), isDay = S.event.date === isoDay(), bad = c.problems.filter((p) => p.level === 'block').length, spare = c.left === null ? null : c.left - c.spend;
   const tags = [...new Set(J.map((t) => t.tag).filter(Boolean))], shown = S.tasks.filter((t) => !ui.tag || t.tag === ui.tag || t.locked), done = J.filter((t) => t.done).length;
@@ -64,9 +68,9 @@ export function today(S, ui) {
     ${S.sample ? '<p class="note-bar">This is a made-up family, so press anything. <button class="link" data-do="new">Plan my own holiday</button></p>' : ''}
     <section class="card stats" aria-label="Where things stand"><dl>${stat('Countdown', esc(big), esc(small === 'to go' && m ? `${m.title}, ${clock(m.start)}` : small))}${stat('Jobs done', J.length ? `${done}<small> of ${J.length}</small>` : '0', J.length ? `${Math.round(done / J.length * 100)}%` : 'Add your first job')}${stat('Still to pay', money(S, c.spend), c.spent ? `${money(S, c.spent)} paid` : 'Nothing paid yet')}${spare === null ? stat('Budget', '<button class="link" data-do="budget">Set one</button>', 'Purl will stay inside it') : stat(spare < 0 ? 'Over budget' : 'To spare', money(S, Math.abs(spare)), `<button class="link" data-do="budget">of ${money(S, c.left + c.spent)}</button>`, spare < 0 ? 'bad' : '')}${stat('Problems', bad, bad ? '<a class="link" href="#worries" data-do="see">See below</a>' : 'Nothing clashes', bad ? 'bad' : 'ok')}</dl>${J.length ? scarf(S) : ''}</section>
     <div class="grid"><div class="col">
-      ${S.proposal ? '<div class="card wait-plan"><p><b>Purl has a plan for you</b><br>Nothing changes until you say yes.</p><a class="go" href="#fix">Review it</a></div>' : ''}${worries(S)}
+      ${S.proposal ? '<div class="card wait-plan"><p><b>Purl has a plan for you</b><br>Nothing changes until you say yes.</p><a class="go" href="#fix">Review it</a></div>' : ''}${nudgeCard(S)}${worries(S)}
       <section class="card jobs"><div class="card-h"><h2>Jobs</h2>${tags.length > 1 ? `<div class="tags" role="group" aria-label="Show only">${['', ...tags].map((t) => `<button data-do="tag" data-tag="${esc(t)}" data-k="tag-${esc(t)}" aria-pressed="${ui.tag === t}">${t ? esc(cap(t)) : 'All'}</button>`).join('')}</div>` : ''}</div>
-        <form class="quick" data-form="quick"><label class="sr" for="q">Add a job</label><div><input id="q" data-k="q" name="line" autocomplete="off" maxlength="160" placeholder="Add a job, like “${esc(quickHint(S))}”"><button class="go">Add job</button></div><p class="read" aria-live="polite"></p></form>
+        <form class="quick" data-form="quick"><label class="sr" for="q">Add a job</label><div><input id="q" data-k="q" name="line" autocomplete="off" maxlength="160" placeholder="Add a job, like “${esc(quickHint(S))}”">${talkButton('#q', S.status.hears, '')}<button class="go">Add job</button></div><p class="read" aria-live="polite"></p></form>
         ${J.length ? '' : `<div class="blank"><p><b>Got it all in a messy note?</b><br>Paste it as it is. Purl turns it into jobs and you check them.</p><a class="plain ico" href="#notes">${cars.note}Paste a note</a></div>`}
         <ol class="day">${shown.map((t) => row(S, t, { now: isDay ? minutesNow() : null })).join('')}</ol></section>
       ${J.length ? `<div class="glass">${S.drill ? `<div><b>In case of emergency, break glass</b><span>Purl sealed a plan B in here. ${esc(S.drill.crisis)}</span></div><button class="plain" data-do="smash">Break glass</button>` : '<div><b>Plan B</b><span>Purl can find the weakest job in your day and seal a backup plan before you need it.</span></div><button class="plain" data-do="worry">Make a plan B</button>'}</div>` : ''}
@@ -136,8 +140,8 @@ export function fix(S, ui) {
 export { homeCurrency } from './money.js';
 export function notes(S, ui) {
   const d = ui.draft;
-  if (!d) return `<div class="two-col"><section class="sheet"><header class="head"><h1>Tell Purl the messy version</h1><p>Type it the way it is in your head. She turns it into jobs, and nothing is saved until you have checked them.</p></header>
-    <form class="messy" data-form="draft"><textarea name="text" data-k="messy" rows="9" maxlength="3000" required aria-label="Your messy plan" placeholder="Turkey in the oven by 11, it takes 4 hours. Someone has to get Grandma from the station at 3, probably Tunde. The cake is ${esc(sample(S.currency, 40))} from the bakery and they close at 2. House needs a clean, and the lights are still in a box…">${esc(ui.messy ?? '')}</textarea><p class="err" role="alert"></p><div class="under"><button class="go">Turn it into jobs</button><a class="link" href="#today">I will add them myself</a></div></form></section>${side(S)}</div>`;
+  if (!d) return `<div class="two-col"><section class="sheet"><header class="head"><h1>Tell Purl the messy version</h1><p>Type it or say it, the way it is in your head. She turns it into jobs, and nothing is saved until you have checked them.</p></header>
+    <form class="messy" data-form="draft"><textarea id="messy" name="text" data-k="messy" rows="9" maxlength="3000" required aria-label="Your messy plan" placeholder="Turkey in the oven by 11, it takes 4 hours. Someone has to get Grandma from the station at 3, probably Tunde. The cake is ${esc(sample(S.currency, 40))} from the bakery and they close at 2. House needs a clean, and the lights are still in a box…">${esc(ui.messy ?? '')}</textarea><p class="err" role="alert"></p><div class="under"><button class="go">Turn it into jobs</button>${talkButton('#messy', S.status.hears)}<a class="link" href="#today">I will add them myself</a></div></form></section>${side(S)}</div>`;
   const P = people(S).map((p) => p.name), names = [...new Set([...P, ...d.people, ...d.jobs.map((j) => j.owner)])];
   return `<div class="two-col"><section class="sheet"><header class="head"><h1>Did she get it right?</h1><p>Fix anything that is wrong, untick what you do not want, then save.</p></header>
     <form data-form="keep"><ul class="drafts">${d.jobs.map((j, i) => `<li><input type="checkbox" class="tick" name="on${i}" checked aria-label="Keep this job"><input type="time" name="start${i}" value="${j.start}" required aria-label="Time" class="${j.guessed ? 'guess' : ''}"><input name="title${i}" value="${esc(j.title)}" required maxlength="90" aria-label="Job"><select name="owner${i}" aria-label="Who">${names.map((n) => `<option ${n === j.owner ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="price"><i>${esc(S.currency)}</i><input type="number" min="0" inputmode="numeric" name="cost${i}" value="${j.cost ?? ''}" placeholder="price" aria-label="Price"></span></li>`).join('')}</ul>

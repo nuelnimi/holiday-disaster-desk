@@ -39,6 +39,6 @@ export async function call(provider, path, { method = 'POST', headers = {}, body
 export async function status() {
   const { map, reachable } = await discover();
   const on = (p) => map.has(p);
-  return { on_sprite: reachable, pinecone: on('pinecone'), deepgram: on('deepgram'),
+  return { on_sprite: reachable, pinecone: on('pinecone'), deepgram: on('deepgram'), mail: on('resend'), hears: on('deepgram') || on('gemini'),
     model: ['anthropic', 'claude', 'openrouter', 'openai', 'gemini'].find(on) ?? null };
 }

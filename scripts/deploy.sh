@@ -5,6 +5,7 @@ set -eu
 : "${ORG:?Set ORG to your Fly.io organization, for example ORG=personal}"
 NAME=${NAME:-disaster-desk}
 TZ_NAME=${TZ_NAME:-Africa/Lagos}
+MAIL_FROM=${MAIL_FROM:-} # for example purl@your-domain, once Resend has verified the domain
 cd "$(dirname "$0")/.."
 command -v fly >/dev/null || PATH="$HOME/.fly/bin:$PATH"
 
@@ -22,7 +23,7 @@ fly sprites exec -o "$ORG" -s "$NAME" --timeout 3m -- sh -lc '
   sudo chown -R sprite: /home/sprite/desk /home/sprite/desk-data
   node -e "process.exit(parseInt(process.versions.node) >= 22 ? 0 : 1)" || { echo "This Sprite needs Node 22 or later"; exit 1; }'
 fly sprites services register -o "$ORG" -s "$NAME" http --port 8080 -- \
-  sh -lc 'cd /home/sprite/desk && DB_PATH=/home/sprite/desk-data/desk.db PORT=8080 exec node --no-warnings server/index.js'
+  sh -lc "cd /home/sprite/desk && MAIL_FROM='$MAIL_FROM' DB_PATH=/home/sprite/desk-data/desk.db PORT=8080 exec node --no-warnings server/index.js"
 # On a second deploy the service is already there, so make it pick up the new code.
 fly sprites services restart -o "$ORG" "$NAME" http || true
 fly sprites automations create -o "$ORG" "$NAME" morning-round --cron '0 6 * * *' --timezone "$TZ_NAME" \

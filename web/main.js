@@ -1,3 +1,4 @@
+import { wireTalk } from './talk.js';
 import gsap from 'gsap';
 import Lenis from 'lenis';
 import { createWorld } from './world.js';
@@ -21,7 +22,7 @@ const desk = createDesk({ purl, world, onState(s) {
   const n = bands.length; $('.wall-p').textContent = n ? 'One row for every disaster you got through.' : 'One row for every disaster you got through. Yours is still blank, which is either lucky or suspicious.';
   $('.bands').replaceChildren(...[...s.sweater].reverse().map((b) => { const li = document.createElement('li'), d = document.createElement('div'), p = document.createElement('p'), c = cloth(bandRows(b.motif, 12), 12, 10); d.className = 'st'; d.style.backgroundImage = `url(${c.toDataURL()})`; d.style.backgroundSize = `${c.width / 2}px ${c.height / 2}px`; p.textContent = b.crisis; li.append(d, p); return li; }));
   $('.save-sweater').hidden = !n;
-  const st = s.status, rows = [['Fly.io Sprite', 'The small computer Purl lives on', st.on_sprite], ['Thinking', 'The model that writes the plans', st.thinks_with], ['Pinecone', 'Finds memories by meaning, not by matching words', st.pinecone], ...(st.deepgram ? [['Deepgram', 'Hears you shout and reads plans aloud', true]] : [])];
+  const st = s.status, rows = [['Fly.io Sprite', 'The small computer Purl lives on', st.on_sprite], ['Thinking', 'The model that writes the plans and hears your voice', st.thinks_with], ['Pinecone', 'Finds memories by meaning, not by matching words', st.pinecone], ['Reminders', 'Wakes the computer up before each job, then lets it sleep', st.on_sprite], ...(st.mail ? [['Resend', 'Sends the reminder emails', true]] : []), ...(st.deepgram ? [['Deepgram', 'Hears you shout and reads plans aloud', true]] : [])];
   $('.board tbody').replaceChildren(...rows.map(([a, b, on]) => { const tr = document.createElement('tr'); for (const [i, t] of [a, b, on ? (typeof on === 'string' ? on : 'Connected') : 'Not connected'].entries()) { const td = document.createElement('td'); td.textContent = t; if (i === 2) td.className = on ? 'yes' : 'no'; tr.append(td); } return tr; }));
 } });
 desk.load().catch((e) => { $('.bubble').innerHTML = '<p></p>'; $('.bubble p').textContent = e.message; $('.bar-t').textContent = 'The desk is closed'; });
@@ -71,6 +72,8 @@ tell.addEventListener('submit', async (e) => {
 const ready = () => { press.disabled = false; tell.classList.remove('busy'); press.firstElementChild.textContent = 'Plan my Christmas'; };
 addEventListener('pageshow', (e) => { if (e.persisted) { ready(); note.innerHTML = calm; purl.setMood('idle'); } });
 $('[data-tell]').addEventListener('click', () => setTimeout(() => box.focus({ preventScroll: true }), still ? 0 : 1700));
+
+wireTalk((b, text, bad) => { if (b === '#crisis') return desk.say(text, bad); note.innerHTML = '<b></b>'; note.firstElementChild.textContent = bad ? text : 'Did I hear that right? Change anything, then press Plan my Christmas.'; purl.setMood(bad ? 'oops' : 'joy'); setTimeout(() => purl.setMood('idle'), 1500); });
 
 // ---- a loose thread follows the pointer ----
 if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {

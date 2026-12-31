@@ -42,13 +42,18 @@ CREATE TABLE IF NOT EXISTS receipts (
 CREATE TABLE IF NOT EXISTS notes (
   id INTEGER PRIMARY KEY AUTOINCREMENT, home_id TEXT NOT NULL REFERENCES homes(id) ON DELETE CASCADE, body TEXT NOT NULL,
   created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS alerts (owner_id TEXT PRIMARY KEY REFERENCES owners(id) ON DELETE CASCADE, zone TEXT NOT NULL, lead INTEGER NOT NULL DEFAULT 30,
+  email TEXT, email_ok INTEGER NOT NULL DEFAULT 0, code TEXT, code_until INTEGER, code_tries INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES owners(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sent (home_id TEXT NOT NULL REFERENCES homes(id) ON DELETE CASCADE, key TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (home_id, key));
 CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 `;
 
 export function openDb(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec(SCHEMA);
+  db.exec(SCHEMA); db.exec('PRAGMA busy_timeout = 4000');
   // Columns that came later. Older files get them here, with everything in them kept.
   const add = (table, col, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`); };
   add('tasks', 'done', 'INTEGER NOT NULL DEFAULT 0'); add('tasks', 'tag', "TEXT NOT NULL DEFAULT ''");
