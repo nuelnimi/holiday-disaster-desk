@@ -6,6 +6,8 @@ Purl is an elf who lives on a [Fly.io Sprite](https://fly.io/sprites/). You tell
 
 ![The Holiday Disaster Desk](docs/hero.jpg)
 
+**Try it: https://disaster-desk-cavf3.sprites.app** (your own holiday is at [/app](https://disaster-desk-cavf3.sprites.app/app), no account needed)
+
 Built for Fly.io Hack-mas 2026.
 
 ## Plan your own holiday
