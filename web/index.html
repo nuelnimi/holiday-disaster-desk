@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Holiday Disaster Desk</title>
+<meta name="description" content="Tell Purl what went wrong with the holiday. She rebuilds the day around it, shows her reasons, and changes nothing until you say yes.">
+<meta property="og:title" content="The Holiday Disaster Desk">
+<meta property="og:description" content="Holidays unravel. Purl re-knits them.">
+<meta property="og:image" content="/og.png">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-ugly="1">
+<a class="skip" href="#desk">Skip to the desk</a>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="snow" aria-hidden="true"></div>
+
+<main>
+<section class="hero" id="top">
+  <div class="trim" data-knit="tree snowflake" data-stitch="6" aria-hidden="true"></div>
+  <div class="hero-in">
+    <div class="hero-copy">
+      <p class="brand">The Holiday Disaster Desk</p>
+      <h1><span class="ln"><span>Holidays unravel.</span></span> <span class="ln"><span>Purl re&#8209;knits them.</span></span></h1>
+      <p class="lede">Tell her what went wrong. She rebuilds the day around it, shows you why, and changes nothing until you say yes.</p>
+      <div class="cta"><a class="chaos" href="#desk"><span>Something went wrong</span></a><a class="quiet" href="#story">See how it works</a></div>
+    </div>
+    <div class="hero-purl" data-purl="hero"></div>
+  </div>
+</section>
+
+<section class="story" id="story" aria-label="How it works">
+  <div class="pin">
+    <div class="caps" aria-live="off">
+      <div class="cap"><h2>A big day hangs on one thread.</h2><p>The market, the turkey, the cake, the airport. Every job leans on the one before it.</p></div>
+      <div class="cap"><h2>Then the phone rings.</h2><p>Aunt Ruth lands at 3, not 6. The cake shop is sold out. There is ₦20,000 left.</p></div>
+      <div class="cap"><h2>Purl looks for the loose end.</h2><p>She checks the jobs, the rules, and everything your family ever told her.</p></div>
+      <div class="cap"><h2>You get a new day, with reasons.</h2><p>One job moves and one is swapped. It fits the money, and Mom gets no nuts.</p></div>
+      <div class="cap"><h2>Say yes and she knits it in.</h2><p>Every disaster you survive becomes a row in her sweater. Press undo and it unravels.</p></div>
+    </div>
+    <svg class="yarn" aria-hidden="true"><path class="y0"/><path class="y1"/><path class="y2"/></svg>
+    <div class="tags" aria-hidden="true"></div>
+    <div class="story-purl" data-purl="story"></div>
+  </div>
+</section>
+
+<section class="desk" id="desk">
+  <div class="desk-head"><h2>What went wrong?</h2><p>This is a made-up family’s holiday, and it is all yours to ruin. Change anything you like.</p></div>
+  <div class="win">
+    <div class="bar"><b class="bar-t">Loading the desk</b><div class="tabs" role="tablist" aria-label="Desk">
+      <button role="tab" id="t-day" aria-controls="p-day" aria-selected="true">The day</button>
+      <button role="tab" id="t-mem" aria-controls="p-mem" aria-selected="false" tabindex="-1">What Purl knows</button>
+      <button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="false" tabindex="-1">Receipts</button></div></div>
+    <div class="cols">
+      <div class="left">
+        <div role="tabpanel" id="p-day" aria-labelledby="t-day"></div>
+        <div role="tabpanel" id="p-mem" aria-labelledby="t-mem" hidden></div>
+        <div role="tabpanel" id="p-rec" aria-labelledby="t-rec" hidden></div>
+      </div>
+      <aside class="right"><div class="right-in">
+        <div class="bubble" role="status" aria-live="polite"><p>Hello! I am Purl. Nothing is on fire yet.</p></div>
+        <div class="desk-purl" data-purl="desk"></div>
+        <form class="ask">
+          <label for="crisis">Tell Purl in your own words</label>
+          <textarea id="crisis" rows="2" maxlength="800" placeholder="Aunt Ruth is early, the cake shop is sold out…"></textarea>
+          <div class="egs"></div>
+          <div class="ask-row"><button class="chaos big" type="submit"><span>Fix this!</span></button><button class="mic" type="button" hidden><span>Hold to talk</span></button></div>
+        </form>
+      </div></aside>
+    </div>
+    <div class="foot"></div>
+  </div>
+</section>
+
+<section class="wall" id="sweater">
+  <div class="wall-in">
+    <div class="wall-purl" data-purl="wall"></div>
+    <div class="wall-copy"><h2>The sweater remembers.</h2><p class="wall-p">One row for every disaster you got through.</p><ol class="bands"></ol><button class="plain save-sweater">Save my sweater as a picture</button></div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="trim" data-knit="heart" data-stitch="6" aria-hidden="true"></div>
+  <div class="how-in">
+    <h2>Why you can trust an elf</h2>
+    <div class="facts">
+      <div><h3>She can only suggest</h3><p>Purl has tools to read and to propose. There is no tool that lets her change your day, pay or send a message. The yes button is yours.</p></div>
+      <div><h3>Plain rules check her</h3><p>Money, allergies, double bookings and deadlines are checked by ordinary code. If a plan breaks a rule, it goes back to her with the reason.</p></div>
+      <div><h3>She never holds a key</h3><p>Purl lives on a Fly.io Sprite, her own small computer. Her memory, model and filing cabinet are reached through connectors, so no password is ever on her machine.</p></div>
+      <div><h3>She worries at night</h3><p>The Sprite sleeps when you do. Each morning it wakes, checks your day, and seals a plan B for the job most likely to go wrong.</p></div>
+    </div>
+    <table class="board"><caption>What is plugged in right now</caption><tbody></tbody></table>
+  </div>
+  <footer><p>You are visitor <span class="odo">0</span></p><p class="tiny">Built for Fly.io Hack-mas 2026. Best viewed with your family in another room. <a href="https://github.com/nuelnimi/holiday-disaster-desk">Get the code</a></p></footer>
+</section>
+</main>
+
+<nav class="dock" aria-label="Page">
+  <a href="#story">Story</a><a href="#desk">Desk</a><a href="#sweater">Sweater</a><a href="#how">Trust</a>
+  <button class="ugly" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Uglier</span></button>
+</nav>
+<div class="ticker" aria-hidden="true"><div></div></div>
+
+<dialog class="dlg" id="dlg-task" aria-labelledby="dlg-t"><form method="dialog"><h3 id="dlg-t">Add a job</h3>
+  <label>What is it?<input name="title" required maxlength="90" autocomplete="off"></label>
+  <div class="two"><label>Starts at<input name="start" type="time" required></label><label>Minutes<input name="minutes" type="number" min="5" max="600" value="30"></label></div>
+  <div class="two"><label>Who<input name="owner" maxlength="24" value="You" autocomplete="off"></label><label>Price, if you know it<input name="cost" type="number" min="0" inputmode="numeric"></label></div>
+  <label class="chk"><input type="checkbox" name="food"> It is something people will eat</label>
+  <p class="err" role="alert"></p>
+  <div class="dlg-row"><button class="plain rm" type="button" hidden>Remove this job</button><span></span><button class="plain" type="button" data-close>Cancel</button><button class="go" value="ok">Save</button></div></form></dialog>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
