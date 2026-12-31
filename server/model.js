@@ -36,24 +36,33 @@ export async function ask(system, messages, trace) {
   return (await r.json()).choices[0].message.content;
 }
 
-async function askGemini(names, system, messages, trace) {
-  let last;
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Tries every model. When Google is overloaded it waits a moment and goes round again, for up to 45 seconds. */
+export async function askGemini(names, system, messages, trace, { waits = [1200, 3000, 5000], limit = 45_000 } = {}) {
+  let last; const t0 = Date.now(), spent = new Set();
   const tired = (n) => (resting.get(n) ?? 0) > Date.now();
-  for (const name of [...names.filter((n) => !tired(n)), ...names.filter(tired)]) {
-    try {
-      const r = await call('gemini', `/v1beta/models/${name}:generateContent`, { trace, timeout: name.includes('lite') ? 12_000 : 20_000, json: {
-        systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
-        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8000 } } });
-      const text = ((await r.json()).candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
-      if (text) return text;
-      last = new Error('gemini answered with nothing');
-    } catch (e) {
-      if (e.name !== 'TimeoutError' && ![404, 429, 500, 503].includes(e.status)) throw e;
-      last = e; resting.set(name, Date.now() + 60_000);
+  for (let round = 0; round <= waits.length; round++) {
+    if (round) { if (Date.now() - t0 + waits[round - 1] > limit) break; await nap(waits[round - 1]); }
+    for (const name of [...names.filter((n) => !tired(n)), ...names.filter(tired)]) {
+      if (spent.has(name) || (round && Date.now() - t0 > limit)) continue;
+      try {
+        const r = await call('gemini', `/v1beta/models/${name}:generateContent`, { trace, timeout: name.includes('lite') ? 12_000 : 20_000, json: {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
+          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8000 } } });
+        const text = ((await r.json()).candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+        if (text) { resting.delete(name); return text; }
+        last = new Error('gemini answered with nothing');
+      } catch (e) {
+        if (e.name !== 'TimeoutError' && ![404, 429, 500, 503].includes(e.status)) throw e;
+        last = e; resting.set(name, Date.now() + 60_000);
+        if ([404, 429].includes(e.status)) spent.add(name); // asking again will not help
+      }
     }
+    if (spent.size === names.length) break;
   }
-  throw last;
+  throw Object.assign(new Error(last?.message ?? 'gemini did not answer'), { code: 'model_busy' });
 }
 
 // Uses the Claude Code login that is already on the machine. Handy for local work.

@@ -60,3 +60,10 @@ test('when one Gemini model has used its free allowance, the next one answers', 
   assert.equal(tried.length, 2); assert.ok(tried[0].startsWith('gemini-3.5-flash-lite')); assert.ok(tried[1].startsWith('gemini-3.1-flash-lite'));
   brains = ['openrouter']; await discover(true);
 });
+
+test('when Google is overloaded she waits and asks again, and says so if it stays that way', async () => {
+  const { askGemini } = await import('../server/model.js'); brains = ['gemini']; await discover(true); const talk = [{ role: 'user', content: 'hi' }];
+  broken = 'gemini'; setTimeout(() => { broken = ''; }, 60); const n = seen.length;
+  assert.equal(await askGemini(['gemini-a', 'gemini-b'], 'be kind', talk, 't', { waits: [150] }), '{"hello":2}'); assert.equal(seen.length - n - seen.slice(n).filter((s) => s.path === '/list').length, 3);
+  broken = 'gemini'; await assert.rejects(askGemini(['gemini-a'], 'be kind', talk, 't', { waits: [5, 5] }), (e) => e.code === 'model_busy'); broken = ''; brains = ['openrouter']; await discover(true);
+});

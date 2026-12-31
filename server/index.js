@@ -70,14 +70,14 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
       if (!take(`d:${owner.id}`, 20, 36e5) || !take('p:all', L.plansPerDay, 864e5)) throw new Http(429, 'Purl needs a cocoa break.');
       const day = Date.now(), near = typeof b.today === 'string' && Math.abs(Date.parse(b.today) - day) < 2 * 864e5 ? b.today : new Date(day).toISOString().slice(0, 10), t0 = Date.now();
       try { const p = await wholePlan(note, { today: near, currency: /^[^\s\d]{1,4}$/.test(b.currency ?? '') ? b.currency : '$', now: Number.isFinite(b.now) ? Math.min(1439, Math.max(0, b.now)) : 0 }, askModel); log('whole_plan', { ms: Date.now() - t0, jobs: p.jobs.length }); return p; }
-      catch (e) { log('whole_plan_failed', { why: e.message }); throw new Http(502, 'Purl could not write a plan from that.'); }
+      catch (e) { log('whole_plan_failed', { why: e.message }); throw new Http(502, e.code === 'model_busy' ? 'Google’s AI is very busy right now. Please press the button again in a minute.' : 'Purl could not write a plan from that.'); }
     },
     'POST /api/draft': async ({ home, owner, req }) => {
       const note = String((await json(req)).text ?? '').trim();
       if (note.length < 8) throw new Http(400, 'Tell Purl a little more.'); if (note.length > 3000) throw new Http(400, 'Keep it under 3,000 letters. Do it in two goes.');
       if (!take(`d:${owner.id}`, 20, 36e5) || !take('p:all', L.plansPerDay, 864e5)) throw new Http(429, 'Purl needs a cocoa break. Add jobs by hand, or try again in a little while.');
       try { return await draft(home, store.readState(db, home.id), note, askModel); }
-      catch (e) { log('draft_failed', { why: e.message }); throw new Http(502, e.code === 'no_model' ? 'Purl’s brain is not plugged in right now. You can still add jobs by hand.' : 'Purl could not find any jobs in that. Try saying it another way, or add jobs by hand.'); }
+      catch (e) { log('draft_failed', { why: e.message }); throw new Http(502, e.code === 'no_model' ? 'Purl’s brain is not plugged in right now. You can still add jobs by hand.' : e.code === 'model_busy' ? 'Google’s AI is very busy right now. Please try again in a minute.' : 'Purl could not find any jobs in that. Try saying it another way, or add jobs by hand.'); }
     },
     'POST /api/jobs': async ({ home, owner, req }) => { hol.addMany(db, home, await json(req)); sync(db, home.id).catch(() => {}); return fullState(home, owner); },
     'POST /api/task/move': does((home, b) => hol.moveTask(db, home, b)),
@@ -113,6 +113,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
       } catch (e) {
         log('rescue_failed', { why: e.message });
         send({ error: e.code === 'no_model' ? 'Purl’s brain is not plugged in right now, so she will not pretend. Your words are still in the box.'
+          : e.code === 'model_busy' ? 'Google’s AI is very busy right now, so Purl could not think. Nothing was changed. Please press the button again in a minute.'
           : 'Purl could not find a plan that passes her own checks. Nothing was changed. Try saying it another way.' });
       } finally { busy.delete(home.id); res.end(); }
     },
