@@ -31,6 +31,25 @@ test('an over-budget plan is sent back with the reason, then fixed', async () =>
   const m = script(LOOK, bad, GOOD); const p = await rescue(db, home, CRISIS, { askModel: m });
   assert.match(m.got[2], /₦22,500 and you have ₦20,000/); assert.equal(p.meta.steps.filter((s) => s.type === 'check').length, 2);
 });
+test('a made-up budget is ignored when the family never mentioned money', () => {
+  const { db, home } = fresh(); const state = store.readState(db, home.id);
+  const v = validatePlan({ actions: [{ kind: 'cancel', target_task_id: 'tsk_table' }], facts: [{ key: 'budget_left', value: 90000, quote: 'plenty of money' }] }, { state, crisis: 'The power went out at 12:15.', seen: new Map(), currency: '₦' });
+  assert.deepEqual(v.errors, []); assert.deepEqual(v.plan.facts, []);
+});
+test('a price cannot be hidden or wiped to fit the money', () => {
+  const { db, home } = fresh(); const state = store.readState(db, home.id), seen = new Map();
+  seen.set('mem_tunde', { text: 'Tunde never minds an airport run and it costs nothing.' }); seen.set('mem_trifle', { text: 'The fruit trifle we made cost ₦6,500, took 40 minutes.' });
+  const run = (a) => validatePlan({ actions: [a] }, { state, crisis: CRISIS, seen, currency: '₦' });
+  assert.match(run({ kind: 'reschedule', target_task_id: 'tsk_market', proposed: { start: '09:00', cost: 0 } }).errors.join(), /cannot become ₦0/);
+  assert.match(run({ kind: 'reschedule', target_task_id: 'tsk_market', proposed: { start: '09:00', cost: 0 }, source_ids: ['mem_tunde'] }).errors.join(), /cannot become/);
+  assert.deepEqual(run({ kind: 'reschedule', target_task_id: 'tsk_pickup', proposed: { start: '14:15', owner: 'Tunde', cost: 0 }, source_ids: ['mem_tunde'] }).errors, []);
+  assert.equal(run({ kind: 'replace', target_task_id: 'tsk_dessert', proposed: { title: 'Make fruit trifle' }, source_ids: ['mem_trifle'] }).plan.actions[0].proposed.cost, 6500);
+});
+test('cancelling food is questioned once, then accepted', async () => {
+  const { db, home } = fresh(); const cut = { plan: { summary: 'No cake.', actions: [{ kind: 'cancel', target_task_id: 'tsk_dessert', reason: 'Sold out.' }] } };
+  const m = script(LOOK, cut, GOOD); assert.equal((await rescue(db, home, CRISIS, { askModel: m })).plan.actions.length, 4); assert.match(m.got[2], /leaves the family without it/);
+  const p = await rescue(db, home, CRISIS, { askModel: script(LOOK, cut) }); assert.equal(p.plan.actions[0].kind, 'cancel');
+});
 test('made-up sources, prices and tasks are refused', () => {
   const { db, home } = fresh(); const state = store.readState(db, home.id);
   const v = (a, facts) => validatePlan({ actions: [a], facts }, { state, crisis: CRISIS, seen: new Map([['tsk_table', 1]]), currency: '₦' }).errors.join(' ');
@@ -43,8 +62,10 @@ test('a price borrowed from something else is shown as unknown', () => {
   const { db, home } = fresh(); const state = store.readState(db, home.id), seen = new Map([['mem_trifle', { text: 'The fruit trifle we made at home for dessert last year cost ₦6,500.' }]]);
   const cost = (title, n, crisis = CRISIS) => { const r = validatePlan({ actions: [{ kind: 'replace', target_task_id: 'tsk_dessert', proposed: { title, cost: n }, source_ids: ['mem_trifle'] }] }, { state, crisis, seen, currency: '₦' }); assert.deepEqual(r.errors, []); return r.plan.actions[0].proposed.cost; };
   assert.equal(cost('Make fruit trifle at home', 6500), 6500);
+  const forgot = validatePlan({ actions: [{ kind: 'replace', target_task_id: 'tsk_dessert', proposed: { title: 'Fruit trifle', cost: 6500 }, source_ids: ['con_nuts'] }] }, { state, crisis: CRISIS, seen: new Map([...seen, ['con_nuts', { text: 'Mom is allergic to nuts' }]]), currency: '₦' }).plan.actions[0];
+  assert.equal(forgot.proposed.cost, 6500); assert.deepEqual(forgot.source_ids, ['con_nuts', 'mem_trifle']);
   assert.equal(cost('Prepare vegetable stir fry', 6500), null);
-  assert.equal(cost('Make fruit trifle at home', 5000), null);
+  assert.equal(cost('Make fruit trifle at home', 5000), 6500); // her note says 6,500, so the wrong number is corrected
   assert.equal(cost('Buy jollof rice', 20000), null);
   assert.equal(cost('Buy jollof rice', 8000, 'The turkey burnt. A shop sells jollof rice for ₦8,000.'), 8000);
 });

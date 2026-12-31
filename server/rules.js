@@ -107,10 +107,11 @@ const list = (v, n, max) => (Array.isArray(v) ? v.map((x) => str(x, max)).filter
 
 /** A price counts only if one record states that number and is about that thing. A trifle's price is not a stir fry's. */
 const COMMON = new Set(['make', 'home', 'made', 'from', 'with', 'collect', 'pick', 'prepare', 'quick', 'instead', 'ready', 'fresh', 'your', 'some', 'dish', 'dinner', 'dessert', 'food', 'cost', 'left', 'have', 'last', 'year', 'that', 'this', 'minutes', 'and', 'for', 'the', 'buy', 'get', 'at']);
+const words = (s) => (String(s).toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.replace(/s$/, ''));
+const about = (title, text) => { const w = new Set(words(title)); return words(text).some((x) => w.has(x)); };
+const plain = (t) => String(t).replace(/(\d)[,\s](?=\d{3}\b)/g, '$1');
 export function priceIsStated(cost, title, texts) {
-  const words = (s) => (String(s).toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.replace(/s$/, ''));
-  const about = new Set(words(title));
-  return texts.some((t) => (String(t).replace(/(\d)[,\s](?=\d{3}\b)/g, '$1').match(/\d+/g) ?? []).includes(String(cost)) && words(t).some((w) => about.has(w)));
+  return texts.some((t) => (plain(t).match(/\d+/g) ?? []).includes(String(cost)) && about(title, t));
 }
 
 /** Turns whatever the model wrote into a safe plan, or explains what is wrong with it. */
@@ -143,8 +144,20 @@ export function validatePlan(raw, { state, crisis, seen, currency }) {
     if (a.kind !== 'message' && a.kind !== 'cancel' && cost > 0 && !real.length) errors.push(`${n}: a price needs a source_id that states it, or use null.`);
     const old = state.tasks.find((t) => t.id === a.target_task_id);
     if (cost > 0 && real.length && !(a.kind === 'reschedule' && cost === old?.cost)) {
-      const said = real.map((s) => { const r = seen.get(s); return typeof r === 'string' ? r : r?.text ?? r?.title ? `${r.title ?? ''} ${r.text ?? ''} ${r.cost ?? ''}` : ''; });
-      if (!priceIsStated(cost, `${p.title ?? old?.title ?? ''}`, [...said, crisis])) cost = null; // shown as unknown, never guessed
+      const what = p.title ?? old?.title ?? '', says = ([, r]) => priceIsStated(cost, what, [`${r?.text ?? ''} ${r?.cost ?? ''}`]);
+      const proof = [...seen].filter(says).map(([id]) => id);
+      if (proof.length && !proof.some((id) => real.includes(id))) real.push(proof[0]); // she knew it, she just forgot to say where from
+      if (!proof.length && !priceIsStated(cost, what, [crisis])) cost = null; // shown as unknown, never guessed
+    }
+    const cited = real.map((s) => seen.get(s)?.text ?? '');
+    if (cost === null && (a.kind === 'replace' || a.kind === 'add')) { // a price she was told is filled in, not left out
+      const known = cited.filter((t) => about(p.title, t)).map((t) => plain(t).split(currency)[1]?.match(/^\d+/)?.[0]).find(Boolean);
+      if (known) cost = Number(known);
+    }
+    if (cost !== null && old?.cost > cost && ['reschedule', 'replace'].includes(a.kind)) {
+      const who = `${p.owner ?? ''} ${p.title ?? old.title}`;
+      const ok = cost === 0 ? cited.some((t) => /\b(free|nothing)\b/i.test(t) && about(who, t)) : priceIsStated(cost, p.title ?? old.title, [...cited, crisis]);
+      if (!ok) errors.push(`${n}: “${old.title}” costs ${money(currency, old.cost)}. It cannot become ${money(currency, cost)} unless a memory you cite says so.`);
     }
     const clean = { title: str(p.title, 90) ?? undefined, start: start ?? undefined,
       minutes: Number.isFinite(p.minutes) ? Math.min(600, Math.max(5, Math.round(p.minutes))) : undefined,
@@ -158,6 +171,7 @@ export function validatePlan(raw, { state, crisis, seen, currency }) {
   const flat = (s) => s.toLowerCase().replace(/[\s,]+/g, '');
   for (const f of Array.isArray(raw.facts) ? raw.facts.slice(0, 4) : []) {
     if (f?.key !== 'budget_left' || !Number.isFinite(f.value) || f.value < 0) continue;
+    if (!/\d{3}/.test(flat(crisis))) continue; // they said nothing about money, so the saved amount stands
     const quote = str(f.quote, 120);
     if (!quote || !flat(crisis).includes(flat(quote)) || !flat(quote).includes(String(Math.round(f.value)))) {
       errors.push('facts: budget_left must quote the exact words and number from the crisis.'); continue;

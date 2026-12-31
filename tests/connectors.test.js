@@ -57,6 +57,6 @@ test('when one Gemini model has used its free allowance, the next one answers', 
   brains = ['gemini']; await discover(true);
   assert.equal(await ask('system', [{ role: 'user', content: 'hi' }]), '{"hello":2}');
   const tried = seen.filter((s) => s.path.endsWith(':generateContent')).map((s) => s.path.split('/').at(-1));
-  assert.equal(tried.length, 2); assert.ok(tried[0].startsWith('gemini-3.5-flash-lite')); assert.ok(tried[1].startsWith('gemini-3.6-flash'));
+  assert.equal(tried.length, 2); assert.ok(tried[0].startsWith('gemini-3.5-flash-lite')); assert.ok(tried[1].startsWith('gemini-3.1-flash-lite'));
   brains = ['openrouter']; await discover(true);
 });

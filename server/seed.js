@@ -25,6 +25,8 @@ export function seedFor(today) {
     memories: [
       { id: 'mem_nuts', tag: 'health', text: 'Mom is allergic to nuts. Even a little almond flour made her ill in 2019.' },
       { id: 'mem_trifle', tag: 'food', text: 'The fruit trifle we made at home for dessert last year cost ₦6,500, took 40 minutes and nobody left any.' },
+      { id: 'mem_bello', tag: 'food', text: 'Mrs Bello on the corner sells a party tray of roast chicken, jollof rice and grilled vegetables for ₦14,000. It feeds twelve as a main dish, has no nuts, and is ready one hour after you call.' },
+      { id: 'mem_bisi', tag: 'people', text: 'Auntie Bisi next door has a gas oven that works without power, and a car. She helps for free and loves to be asked.' },
       { id: 'mem_ruth_knee', tag: 'family', text: 'Aunt Ruth has a bad knee. She cannot stand around waiting at the airport.' },
       { id: 'mem_ruth_early', tag: 'family', text: 'Aunt Ruth’s flights often land early. Her number is saved as “Ruth (Loud)”.' },
       { id: 'mem_tunde', tag: 'people', text: 'Tunde has the car until 4 pm, never minds an airport run, and his tank is already full, so it costs nothing.' },
