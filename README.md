@@ -19,8 +19,8 @@ The front page is a demo with a made-up family. The real thing is at `/app`, and
 3. **Today** shows how far along you are, what is next, what is left to pay and what clashes. Tick a knot when a job is done.
 4. **Plan** gives every person a strand of yarn. Drag a job along to change its time, or onto somebody else to hand it over. Arrow keys work too.
 5. **Something went wrong** is always one press away. Purl plans around the jobs that are already done and never starts one in the past.
-6. **Family** holds the helpers and their free hours, allergies, the budget and what Purl remembers. It also makes a link so the family can see the jobs and tick them off.
-7. **Settings** can open the same holidays on your phone or another device, with a private link that works once for 15 minutes. That link never shows money, notes or plans, and you can switch it off.
+6. **Family** holds the helpers and their free hours, allergies, the budget and what Purl remembers. It also makes a link so the family can see the jobs and tick them off. That link never shows money, notes or plans, and you can switch it off.
+7. **Settings** can open the same holidays on your phone or another device, with a private link that works once for 15 minutes. That one opens everything, so keep it to yourself.
 7. **Sweater** keeps every receipt, with undo.
 
 ## Try the demo
