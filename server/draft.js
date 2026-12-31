@@ -61,7 +61,9 @@ Answer with ONE JSON object and nothing else:
 Rules
 - Today is ${today}. date is null unless they gave a day. Never a day that has passed.
 - time is when the big moment starts and everything must be ready. If they did not say, use 19:00 for dinner, 13:00 for lunch, 20:00 for a party.
-- Write 8 to 12 jobs that this day really needs: shopping, cooking, the house, the guests, the presents. Time them backwards from the big moment, starting at 07:00 or later. Use every detail they gave you. Do not list the big moment itself.
+- Write 9 to 12 jobs that this day really needs, even when they told you very little. Always begin with buying the food in the morning. Then cover the cooking, the house, the drinks, the table, and fetching guests or wrapping presents when that fits. Time them backwards from the big moment, from 08:00 or later. Do not list the big moment itself.
+- Be concrete: name the dish or the room. Give cooking honest time. A whole turkey needs about 4 hours in the oven, a chicken about 1 and a half, and anything roasted goes in well before it is served.
+- Use every detail they gave you, and do not add people, places or prices they never mentioned.
 - Share the jobs between "You" and the helpers. One person cannot do two jobs at once. hands_off is true for waiting jobs like a roast in the oven.
 - people holds only helpers they named. Guests who are only coming to eat are not helpers.
 - Never plan food that somebody cannot have.
