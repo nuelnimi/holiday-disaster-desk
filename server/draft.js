@@ -90,7 +90,7 @@ export function tidyPlan(raw, note, { today, currency, now = 0 }) {
   const nums = numbers(note), kind = KINDS.includes(raw?.kind) ? raw.kind : 'Something else', moment = MOMENT[raw?.moment] ? raw.moment : 'Dinner', time = parseTime(raw?.time) ?? MOMENT[moment];
   const good = typeof raw?.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(raw.date) && !Number.isNaN(Date.parse(raw.date)) && new Date(`${raw.date}T00:00Z`).toISOString().startsWith(raw.date) && raw.date >= today;
   const date = good ? raw.date : usualDate(kind, today) ?? new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10), t = tidy(raw, note, time);
-  const people = t.people, earliest = date === today ? Math.min(Math.ceil((now + 10) / 15) * 15, time - 60) : Math.min(420, time - 120);
+  const people = t.people.filter((p) => t.jobs.some((j) => j.owner.toLowerCase() === p.toLowerCase())), earliest = date === today ? Math.min(Math.ceil((now + 10) / 15) * 15, time - 60) : Math.min(420, time - 120);
   const safe = t.jobs.filter((j) => !t.allergies.some((a) => j.food && findAllergen(j.title, a.avoid)));
   const jobs = settle(safe.map((j) => ({ ...j, start: parseTime(j.start), cost: j.cost ?? (/^(buy|order|collect|shop|get )/i.test(j.title) ? null : 0) })), time, people, Math.max(0, earliest));
   return { name: str(raw?.name, 60) || (kind === 'Something else' ? 'My holiday' : kind), kind, date, moment, time, people, allergies: t.allergies, remember: t.remember, jobs,
