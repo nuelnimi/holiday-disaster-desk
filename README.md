@@ -1,8 +1,10 @@
 # The Holiday Disaster Desk
 
-**Holidays unravel. Purl re-knits them.**
+**Your AI Christmas assistant. She plans the day, shares the jobs, guards the budget and fixes disasters.**
 
-Purl is an elf who lives on a [Fly.io Sprite](https://fly.io/sprites/). You tell her what went wrong with the holiday, in your own words. She reads your day, your rules and what she remembers about your family, then hands you a new plan with a reason next to every change. Nothing changes until you say yes. Every disaster you survive is knitted into her sweater as a new row. Press undo and it unravels.
+Purl is an elf who lives on a [Fly.io Sprite](https://fly.io/sprites/). You tell her about your Christmas in a sentence, like `Dinner at 7pm for eight, Ada and Tunde are helping, Mom cannot have nuts, I have ₦60,000`, and she writes the whole day: who does what, and when.
+
+Then real life happens. Aunt Ruth is early, the cake shop is sold out. Tell Purl what went wrong and she reads your day, your rules and what she remembers about your family, then hands you a new plan with a reason next to every change. Nothing changes until you say yes. Every disaster you survive is knitted into her sweater as a new row. Press undo and it unravels.
 
 ![The Holiday Disaster Desk](docs/hero.jpg)
 
@@ -12,7 +14,9 @@ Built for Fly.io Hack-mas 2026.
 
 ## Plan your own holiday
 
-The front page is a demo with a made-up family. The real thing is at `/app`, and it needs no account.
+**The quick way:** type one sentence on the front page and press **Plan my Christmas**. Purl writes the jobs. Plain code then checks them: nobody is in two places at once, everything is ready in time, no food anybody is allergic to, and no price you did not give. You see the plan before anything is saved. It works for New Year, birthdays and Thanksgiving too.
+
+**Step by step:** the app is at `/app`. No account is needed. Further down the front page there is a made-up family whose Christmas you can ruin on purpose.
 
 1. **Answer four short questions:** what it is, when it is, who is helping (and who cannot eat what), and how much you can spend. A preview fills in beside you.
 2. **Get a plan to start from.** You never begin with a blank page. The desk writes a first list of jobs for that kind of day, timed backwards from the big moment and shared between your helpers, with nobody in two places at once. Untick what you do not need. To add more, type one line, like `Ada collects the drinks at 4pm ₦3,000 #party`, and the time, person, price and tag are read out of it. Or paste a messy note and Purl turns it into a list for you to check before anything is saved.

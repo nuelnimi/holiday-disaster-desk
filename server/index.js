@@ -4,7 +4,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import * as store from './db.js';
 import * as desk from './desk.js';
 import * as hol from './holiday.js';
-import { draft } from './draft.js';
+import { draft, wholePlan } from './draft.js';
 import { rescue } from './agent.js';
 import { call, status } from './connectors.js';
 import { whichModel } from './model.js';
@@ -64,6 +64,14 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
     'POST /api/holiday/sample': goes((owner) => store.openHome(db, owner.id, store.sampleHome(db, owner.id).id)),
     'POST /api/holiday/delete': goes((owner, b) => hol.remove(db, owner, b.id)),
     'POST /api/holiday/update': does((home, b) => hol.update(db, home, b)),
+    'POST /api/plan': async ({ owner, req }) => {
+      const b = await json(req), note = String(b.text ?? '').trim();
+      if (note.length < 8) throw new Http(400, 'Tell Purl a little more, like when dinner is and who is coming.'); if (note.length > 1200) throw new Http(400, 'Keep it under 1,200 letters. You can add the rest after.');
+      if (!take(`d:${owner.id}`, 20, 36e5) || !take('p:all', L.plansPerDay, 864e5)) throw new Http(429, 'Purl needs a cocoa break.');
+      const day = Date.now(), near = typeof b.today === 'string' && Math.abs(Date.parse(b.today) - day) < 2 * 864e5 ? b.today : new Date(day).toISOString().slice(0, 10), t0 = Date.now();
+      try { const p = await wholePlan(note, { today: near, currency: /^[^\s\d]{1,4}$/.test(b.currency ?? '') ? b.currency : '$', now: Number.isFinite(b.now) ? Math.min(1439, Math.max(0, b.now)) : 0 }, askModel); log('whole_plan', { ms: Date.now() - t0, jobs: p.jobs.length }); return p; }
+      catch (e) { log('whole_plan_failed', { why: e.message }); throw new Http(502, 'Purl could not write a plan from that.'); }
+    },
     'POST /api/draft': async ({ home, owner, req }) => {
       const note = String((await json(req)).text ?? '').trim();
       if (note.length < 8) throw new Http(400, 'Tell Purl a little more.'); if (note.length > 3000) throw new Http(400, 'Keep it under 3,000 letters. Do it in two goes.');
@@ -179,7 +187,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
       // The front page plays with a made-up family. The app opens your own holiday.
       const demo = req.headers['x-desk'] === 'demo' || url.searchParams.has('demo');
       const home = demo ? store.sampleHome(db, owner.id) : owner.active ? store.touchHome(db, owner.active) : null;
-      if (!home && !receipt && !/^\/api\/(state|holiday|device)/.test(url.pathname)) throw new Http(409, 'Make a holiday first.');
+      if (!home && !receipt && !/^\/api\/(state|holiday|device|plan$)/.test(url.pathname)) throw new Http(409, 'Make a holiday first.');
       if (receipt && !home) throw new Http(404, 'No such receipt.');
       if (receipt) {
         const r = desk.listReceipts(db, home.id).find((x) => x.id === receipt[1]);

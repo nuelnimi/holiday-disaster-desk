@@ -3,10 +3,12 @@ import Lenis from 'lenis';
 import { createWorld } from './world.js';
 import { savePicture } from './sweaterpic.js';
 import { createDesk } from './desk.js';
+import { post } from './api.js';
+import { homeCurrency } from './app/money.js';
 import { bandRows, cloth, dressPage, YARN } from './knit.js';
 const $ = (s) => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-dressPage();
+dressPage(); gsap.ticker.lagSmoothing(0); // on a slow computer the words arrive on time and only the motion is shorter
 const world = createWorld($('#stage')), { purl } = world; window.__world = world;
 const lenis = still ? null : new Lenis({ lerp: 0.095, anchors: true }); window.__lenis = lenis;
 const go = (to) => (lenis ? lenis.scrollTo(to, { duration: 1.6 }) : $(to).scrollIntoView());
@@ -46,10 +48,29 @@ if (!still) {
   const parts = SWAPS.map(chars), fixed = chars($('.keep'));
   gsap.set(SWAPS.slice(1), { autoAlpha: 0 });
   const arrive = (p, d = 0) => gsap.fromTo(p, { opacity: 0, filter: 'blur(14px)', yPercent: 40, rotation: 6 }, { opacity: 1, filter: 'blur(0px)', yPercent: 0, rotation: 0, duration: 0.85, stagger: 0.022, ease: 'power3.out', delay: d, clearProps: 'filter' });
-  arrive(parts[0], 0.15); arrive(fixed, 0.6); gsap.from('.lede, .cta', { opacity: 0, y: 24, filter: 'blur(8px)', duration: 0.9, stagger: 0.12, delay: 1.05, ease: 'power3.out', clearProps: 'all' });
+  arrive(fixed, 0.1); arrive(parts[0], 0.6); gsap.from('.lede, .wish, .tell-note', { opacity: 0, y: 24, filter: 'blur(8px)', duration: 0.9, stagger: 0.12, delay: 1.05, ease: 'power3.out', clearProps: 'all' });
   setInterval(() => { if (here !== 'top' || document.hidden) return; const a = parts[at], ea = SWAPS[at]; at = (at + 1) % SWAPS.length; const b = parts[at], eb = SWAPS[at];
     gsap.to(a, { opacity: 0, filter: 'blur(12px)', yPercent: 60, rotation: (i) => (i % 2 ? 14 : -12), duration: 0.45, stagger: 0.014, ease: 'power2.in', onComplete: () => { gsap.set(ea, { autoAlpha: 0 }); gsap.set(eb, { autoAlpha: 1 }); arrive(b); const e = eb.dataset.fx; if (e === 'ring') world.ring(1.3); if (e === 'dark') { world.blackout(); purl.setMood('alarm'); setTimeout(() => here === 'top' && purl.setMood('idle'), 1700); } } }); }, 4200);
 } else SWAPS.slice(1).forEach((s) => (s.hidden = true));
+
+// ---- tell Purl about your Christmas, and she writes the day ----
+const tell = $('.wish'), box = $('#tell'), note = $('.tell-note'), press = tell.querySelector('.chaos'), calm = note.innerHTML; let typing = 0;
+const type = (text) => { clearInterval(typing); box.focus({ preventScroll: true }); if (still) { box.value = text; return; } let i = 0; box.value = ''; typing = setInterval(() => { i += 3; box.value = text.slice(0, i); box.scrollTop = 1e4; if (i >= text.length) clearInterval(typing); }, 16); };
+tell.addEventListener('click', (e) => { const b = e.target.closest('[data-eg]'); if (b) { type(b.dataset.eg); note.innerHTML = calm; purl.setMood('joy'); setTimeout(() => purl.mood === 'joy' && purl.setMood('idle'), 1200); } });
+box.addEventListener('pointerdown', () => clearInterval(typing)); box.addEventListener('keydown', (e) => { clearInterval(typing); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tell.requestSubmit(); } });
+const SAYS = ['Reading what you told me…', 'Counting back from the big moment…', 'Sharing out the jobs…', 'Checking nobody is in two places at once…'];
+tell.addEventListener('submit', async (e) => {
+  e.preventDefault(); if (press.disabled) return; clearInterval(typing); const text = (box.value.trim() || box.placeholder), d = new Date(), pad = (n) => String(n).padStart(2, '0'); box.value = text;
+  press.disabled = true; tell.classList.add('busy'); press.firstElementChild.textContent = 'Purl is planning…'; purl.setMood('thinking'); let i = 0; note.textContent = SAYS[0]; const say = setInterval(() => { note.textContent = SAYS[i = Math.min(i + 1, 3)]; }, 1300);
+  try {
+    const p = await post('/api/plan', { text, today: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, now: d.getHours() * 60 + d.getMinutes(), currency: homeCurrency() });
+    sessionStorage.purlPlan = JSON.stringify(p); purl.setMood('joy'); note.textContent = `Done. ${p.jobs.length} jobs, all ready in time. Opening your plan…`; setTimeout(() => { location.href = '/app#new'; }, still ? 0 : 650);
+  } catch (err) { purl.setMood('oops'); note.innerHTML = '<b></b> <a href="/app#new">Answer five short questions instead</a>'; note.firstElementChild.textContent = err.message; ready(); }
+  finally { clearInterval(say); }
+});
+const ready = () => { press.disabled = false; tell.classList.remove('busy'); press.firstElementChild.textContent = 'Plan my Christmas'; };
+addEventListener('pageshow', (e) => { if (e.persisted) { ready(); note.innerHTML = calm; purl.setMood('idle'); } });
+$('[data-tell]').addEventListener('click', () => setTimeout(() => box.focus({ preventScroll: true }), still ? 0 : 1700));
 
 // ---- a loose thread follows the pointer ----
 if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {

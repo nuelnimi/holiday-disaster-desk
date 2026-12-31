@@ -2,14 +2,18 @@
 import gsap from 'gsap';
 import { $, $$, esc, isoDay, longDate, clock, hhmm, still, cap, cars, readLine, freeSlot, minutesNow } from './ui.js';
 import { firstPlan } from './ideas.js';
+import { usualDate } from '../../server/dates.js';
 import { badge, homeCurrency } from './views.js';
 
 const KINDS = [['Christmas', 'tree', 'Christmas dinner'], ['New Year', 'star', 'New Year dinner'], ['Birthday', 'cake', 'Birthday party'], ['Thanksgiving', 'turkey', 'Thanksgiving dinner'], ['Family visit', 'house', 'Family get-together'], ['Something else', 'gift', '']];
 const MEALS = [['Breakfast', 540], ['Lunch', 780], ['Dinner', 1140], ['Party', 1200]], FOODS = ['nuts', 'dairy', 'gluten', 'eggs', 'shellfish'], COINS = ['$', '₦', '£', '€', '₵', 'KSh', 'R', '₹', 'C$', 'A$'];
 const STEPS = ['Occasion', 'Date', 'People', 'Budget', 'Plan'], LAST = 4, STEP = 15;
 const quick = (c) => ({ '₦': [30000, 75000, 150000, 300000], KSh: [5000, 15000, 30000, 60000], '₹': [3000, 8000, 15000, 30000], R: [1000, 2500, 5000, 10000], '₵': [500, 1500, 3000, 6000] }[c] ?? [100, 250, 500, 1000]);
-const blank = () => ({ step: 0, far: 0, kind: null, name: '', date: isoDay(new Date(Date.now() + 864e5)), month: null, moment: 'Dinner', time: 1140, people: [], allergies: [], currency: homeCurrency(), budget: null, jobs: null, from: '' });
+const blank = () => ({ step: 0, far: 0, kind: null, name: '', date: isoDay(new Date(Date.now() + 864e5)), month: null, moment: 'Dinner', time: 1140, people: [], allergies: [], currency: homeCurrency(), budget: null, jobs: null, from: '', told: false, remember: [] });
 let d = blank();
+const key = () => JSON.stringify([d.kind, d.time, d.date, d.people]);
+/** Opens the last step with a plan Purl has already written on the front page. */
+export function load(p) { const i = KINDS.findIndex((k) => k[0] === p.kind); d = { ...blank(), ...p, kind: i < 0 ? 5 : i, step: LAST, far: LAST, dated: true, told: true, jobs: p.jobs.map((j) => ({ ...j, on: true })) }; d.from = key(); }
 export const reset = () => { d = blank(); };
 const num = (n) => n.toLocaleString('en-US'), YARN = ['#12905a', '#2b8fd0', '#e09a00', '#7a5af0', '#e0569a', '#8a4b2a', '#1f9a9a', '#e02a35'];
 
@@ -30,12 +34,12 @@ const views = [
   () => `<h1>What can you spend?</h1><p class="sub">Purl never plans past this. You can change it later, or leave it out.</p>
     <div class="cash"><select name="currency" aria-label="Currency">${[...new Set([d.currency, ...COINS])].map((c) => `<option ${c === d.currency ? 'selected' : ''}>${c}</option>`).join('')}</select><input name="budget" inputmode="numeric" autocomplete="off" aria-label="Budget" placeholder="0" value="${d.budget === null ? '' : num(d.budget)}"></div>
     <div class="meals">${quick(d.currency).map((n) => `<button type="button" data-cash="${n}" aria-pressed="${d.budget === n}">${d.currency}${num(n)}</button>`).join('')}</div>`,
-  () => `<h1>Here is a plan to start from</h1><p class="sub">Untick what you do not need and change what you like. Times count back from ${esc(d.moment.toLowerCase())} at ${clock(d.time)}.</p>
+  () => `<h1>${d.told ? `Your ${esc(d.name)} plan` : 'Here is a plan to start from'}</h1><p class="sub">${d.told ? 'Purl wrote this from what you told her. Nothing is saved yet. ' : ''}Untick what you do not need and change what you like. Times count back from ${esc(d.moment.toLowerCase())} at ${clock(d.time)}.</p>
     <ul class="first">${d.jobs.map((j, i) => `<li class="${j.on ? '' : 'off'}"><input class="tick" type="checkbox" data-on="${i}" ${j.on ? 'checked' : ''} aria-label="Keep: ${esc(j.title)}"><input type="time" data-at="${i}" value="${hhmm(j.start)}" aria-label="Time"><input data-job="${i}" value="${esc(j.title)}" maxlength="90" aria-label="Job"><select data-who="${i}" aria-label="Who does it">${['You', ...d.people].map((p) => `<option ${p === j.owner ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></li>`).join('')}</ul>
     <div class="line"><input id="more" maxlength="160" autocomplete="off" placeholder="Add your own, like “Call Grandma at 10am”" aria-label="Add your own job"><button type="button" class="plain" data-add>Add</button></div>`,
 ];
 /** Written again only when an answer it depends on has changed, so your edits are safe when you go back. */
-function writePlan() { const from = JSON.stringify([d.kind, d.time, d.date, d.people]); if (d.jobs && d.from === from) return; const now = d.date === isoDay() ? Math.ceil((minutesNow() + 10) / 15) * 15 : 420; d.from = from; d.jobs = firstPlan({ kind: KINDS[d.kind]?.[0], time: d.time, people: d.people, earliest: Math.min(now, 1380) }); }
+function writePlan() { const from = key(); if (d.jobs && d.from === from) return; const now = d.date === isoDay() ? Math.ceil((minutesNow() + 10) / 15) * 15 : 420; d.from = from; d.told = false; d.jobs = firstPlan({ kind: KINDS[d.kind]?.[0], time: d.time, people: d.people, earliest: Math.min(now, 1380) }); }
 const like = () => ({ currency: d.currency, event: { date: d.date }, tasks: d.jobs.filter((j) => j.on), constraints: [{ kind: 'deadline', data: { by: d.time } }, ...d.people.map((name) => ({ kind: 'person', data: { name } }))] });
 const preview = () => { const line = (l, v) => `<div class="${v ? '' : 'nil'}"><dt>${l}</dt><dd>${v || '<i></i>'}</dd></div>`;
   return `<h2>${esc(d.name) || '<span>Your holiday</span>'}</h2><dl>${line('When', d.far > 0 ? `${longDate(d.date)}` : '')}${line(esc(d.moment), d.far > 0 ? clock(d.time) : '')}${line('Helping', d.people.map((p, i) => `<span class="dot" style="--y:${YARN[i % 8]}">${esc(p)}</span>`).join(' '))}${line('Never serve', [...new Set(d.allergies.map((a) => a.avoid))].map(esc).join(', '))}${line('Budget', d.budget === null ? '' : `${esc(d.currency)}${num(d.budget)}`)}${d.jobs && d.step === LAST ? line('Jobs', `${d.jobs.filter((j) => j.on).length}`) : ''}</dl>`; };
@@ -62,15 +66,15 @@ export function wireStart(root, { done, mood }) {
     const w = $('#who', pane); if (w?.value.trim()) addPerson(w);
     if (d.step < LAST) return to(d.step + 1);
     if ($('#more', pane).value.trim()) return add();
-    const go = $('.go', form); go.disabled = true; try { await done({ name: d.name, date: d.date, moment: d.moment, time: hhmm(d.time), currency: d.currency, budget: d.budget, people: d.people, allergies: d.allergies, jobs: d.jobs.filter((j) => j.on && j.title.trim()).map((j) => ({ ...j, start: hhmm(j.start) })) }); reset(); } catch (e) { err.textContent = e.message; go.disabled = false; }
+    const go = $('.go', form); go.disabled = true; try { await done({ name: d.name, date: d.date, moment: d.moment, time: hhmm(d.time), currency: d.currency, budget: d.budget, people: d.people, allergies: d.allergies, remember: d.remember, jobs: d.jobs.filter((j) => j.on && j.title.trim()).map((j) => ({ ...j, start: hhmm(j.start) })) }); reset(); } catch (e) { err.textContent = e.message; go.disabled = false; }
   }
   form.addEventListener('submit', (e) => { e.preventDefault(); e.stopPropagation(); next(); });
   form.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
     if (s.step) to(Number(s.step)); else if ('back' in s) to(d.step - 1); else if ('add' in s) add(); else if ('skip' in s) { if (d.step === 3) d.budget = null; next(); }
-    else if (s.kind) { const i = Number(s.kind), known = KINDS.some((k) => k[2] === d.name); d.kind = i; if (known || !d.name || KINDS[i][2]) d.name = KINDS[i][2]; keep(KINDS[i][2] ? `[data-kind="${i}"]` : '[name=name]'); mood('joy', 900); }
+    else if (s.kind) { const i = Number(s.kind), known = KINDS.some((k) => k[2] === d.name); d.kind = i; if (known || !d.name || KINDS[i][2]) d.name = KINDS[i][2]; if (!d.dated) { d.date = usualDate(KINDS[i][0], isoDay()) ?? isoDay(new Date(Date.now() + 864e5)); d.month = null; } keep(KINDS[i][2] ? `[data-kind="${i}"]` : '[name=name]'); mood('joy', 900); }
     else if (s.m) { const [y, m] = (d.month ?? d.date.slice(0, 7)).split('-').map(Number), n = new Date(y, m - 1 + Number(s.m), 1); d.month = isoDay(n).slice(0, 7); keep(`[data-m="${s.m}"]`); }
-    else if (s.day) { d.date = s.day; keep(`[data-day="${s.day}"]`); } else if (s.meal) { d.moment = s.meal; d.time = Number(s.t); keep(`[data-meal="${s.meal}"]`); }
+    else if (s.day) { d.date = s.day; d.dated = true; keep(`[data-day="${s.day}"]`); } else if (s.meal) { d.moment = s.meal; d.time = Number(s.t); keep(`[data-meal="${s.meal}"]`); }
     else if (s.tBy) { d.time = Math.min(1435, Math.max(0, d.time + Number(s.tBy))); $('[name=time]', pane).value = hhmm(d.time); show(); }
     else if (s.drop) { d.people.splice(Number(s.drop), 1); keep('#who'); } else if (s.noal) { d.allergies.splice(Number(s.noal), 1); keep('#al'); }
     else if (s.food) { const i = $('#al', pane), who = cap(i.value.trim()); if (!who) { err.textContent = 'Type who has the allergy first.'; i.focus(); return; } if (!d.allergies.some((a) => a.who === who && a.avoid === s.food)) d.allergies.push({ who, avoid: s.food }); keep('#al'); $('#al', pane).value = who; $('#al', pane).select(); }

@@ -1,0 +1,2 @@
+// The money sign people around you use, guessed from the browser's language and clock.
+export const homeCurrency = () => { const r = (navigator.language ?? '').split('-')[1]; return { NG: '₦', GB: '£', GH: '₵', KE: 'KSh', ZA: 'R', IN: '₹', CA: 'C$', AU: 'A$', DE: '€', FR: '€', ES: '€', IT: '€', NL: '€', IE: '€' }[r] ?? (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Africa/Lagos' ? '₦' : '$'); };

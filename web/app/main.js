@@ -4,7 +4,7 @@ import { get, post, crisis } from '../api.js';
 import { savePicture } from '../sweaterpic.js';
 import * as view from './views.js';
 import { wireBoard } from './board.js';
-import { startHtml, wireStart } from './start.js';
+import { startHtml, wireStart, load } from './start.js';
 import { $, $$, esc, clock, hhmm, people, still, isoDay, minutesNow, readLine, freeSlot, longDate, cap, cars, plural, TAGS, span } from './ui.js';
 
 const main = $('#view'), top = $('.top'), dock = $('.dock'), dlg = $('#dlg'), askDlg = $('#ask'), guest = location.pathname.startsWith('/family') ? location.hash.slice(1) : null;
@@ -115,7 +115,7 @@ const does = {
 document.addEventListener('click', async (e) => { const b = e.target.closest('[data-do]'); if (!b) return; if (b.dataset.do === 'see') e.preventDefault(); try { await does[b.dataset.do](b.dataset, b); } catch (x) { oops(x); } });
 document.addEventListener('change', async (e) => { const k = e.target.dataset.pick; if (!k) return; e.target.checked ? ui.off.delete(k) : ui.off.add(k); ui.check = (await post('/api/preview', { proposal_id: ui.plan.id, actions: ui.plan.plan.actions.filter((a) => !ui.off.has(a.key)).map((a) => a.key) })).check; draw(); });
 
-async function begin({ jobs, ...b }) { let s = await post('/api/holiday', b); if (jobs.length) s = await post('/api/jobs', { jobs }); await take(s, { redraw: false }); shown = ''; go('today'); mood('joy', 2200); toast('Your plan is ready. Tick things off as you go.'); }
+async function begin({ jobs, remember = [], ...b }) { let s = await post('/api/holiday', b); if (jobs.length) s = await post('/api/jobs', { jobs, remember }); await take(s, { redraw: false }); shown = ''; go('today'); mood('joy', 2200); toast('Your plan is ready. Tick things off as you go.'); }
 
 // ---- forms on the page ----
 const understood = (o) => [o.start === null ? 'no time yet, she will find a gap' : clock(o.start), o.owner, o.cost === null ? null : `${S.currency}${o.cost.toLocaleString('en-US')}`, o.minutes ? span(o.minutes) : null, o.tag ? cap(o.tag) : null].filter(Boolean).join(', ');
@@ -138,6 +138,9 @@ const seeded = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647, cv = (n
 function ugly(on) { if (on && !document.body.style.getPropertyValue('--stars')) { document.body.style.setProperty('--stars', cv(240, (g) => { const r = seeded(7); for (let i = 0; i < 46; i++) { g.fillStyle = ['#fff', '#fff', '#ffe66d', '#8cf', '#f9c'][i % 5]; g.fillRect(r() * 236 | 0, r() * 236 | 0, 2, 2); } })); document.body.style.setProperty('--flakes', cv(260, (g) => { g.fillStyle = '#fff'; const r = seeded(3); for (let i = 0; i < 16; i++) { g.beginPath(); g.arc(r() * 250 + 5, r() * 250 + 5, 1.5 + r() * 3, 0, 7); g.fill(); } })); const t = '★ UNDER CONSTRUCTION ★ NO DISASTER TOO SMALL ★ MOM CANNOT HAVE NUTS ★ PURL IS ON THE LINE ★ BEST VIEWED WITH YOUR FAMILY IN ANOTHER ROOM ★ '; $('.ticker div').textContent = t + t; } document.body.dataset.ugly = on ? 2 : 1; $('.top .ugly')?.setAttribute('aria-pressed', on); try { localStorage.ugly = on ? 1 : ''; } catch { /* private window */ } }
 try { if (localStorage.ugly) ugly(true); } catch { /* private window */ }
 
+// ---- a plan that Purl wrote on the front page ----
+function told() { try { const p = sessionStorage.purlPlan; if (!p) return; sessionStorage.removeItem('purlPlan'); load(JSON.parse(p)); history.replaceState(null, '', '/app#new'); } catch { /* start from the first step */ } }
+
 // ---- opening your holidays on another device ----
 function joining() {
   const token = /^#open=([\w-]{10,64})$/.exec(startedAt)?.[1]; if (!token) return; history.replaceState(null, '', '/app');
@@ -148,7 +151,7 @@ function joining() {
 // ---- begin, and stay fresh while somebody is looking ----
 const fail = (e) => { main.innerHTML = `<div class="sheet blank"><p><b>The desk is closed.</b> ${esc(e.message)}</p><a class="plain" href="${guest === null ? '/app' : '/'}">${guest === null ? 'Try again' : 'What is this?'}</a></div>`; };
 if (guest !== null) { top.innerHTML = '<a class="mark" href="/">The Holiday Disaster Desk</a>'; post('/api/family', { t: guest }).then((x) => { F = x; drawGuest(); setTimeout(wake, 30); }).catch(fail); }
-else get('/api/state').then((s) => take(s)).then(joining).then(() => setTimeout(wake, 30)).catch(fail);
+else get('/api/state').then((s) => { told(); return take(s); }).then(joining).then(() => setTimeout(wake, 30)).catch(fail);
 setInterval(async () => {
   if (document.hidden || busy || dlg.open || askDlg.open) return;
   try { if (F) { const x = await post('/api/family', { t: guest }); if (JSON.stringify(x) !== JSON.stringify(F)) { F = x; drawGuest(); } } else if (S?.home) { const v = await get('/api/pulse'); if (`${S.home}:${v.version}` !== sig) await take(await get('/api/state')); } } catch { /* the next look will do */ }

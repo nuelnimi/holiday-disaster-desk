@@ -133,7 +133,7 @@ export function fix(S, ui) {
 }
 
 // ---- starting ----
-export const homeCurrency = () => { const r = (navigator.language ?? '').split('-')[1]; return { NG: '₦', GB: '£', GH: '₵', KE: 'KSh', ZA: 'R', IN: '₹', CA: 'C$', AU: 'A$', DE: '€', FR: '€', ES: '€', IT: '€', NL: '€', IE: '€' }[r] ?? (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Africa/Lagos' ? '₦' : '$'); };
+export { homeCurrency } from './money.js';
 export function notes(S, ui) {
   const d = ui.draft;
   if (!d) return `<div class="two-col"><section class="sheet"><header class="head"><h1>Tell Purl the messy version</h1><p>Type it the way it is in your head. She turns it into jobs, and nothing is saved until you have checked them.</p></header>
