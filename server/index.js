@@ -152,7 +152,8 @@ export function makeServer({ db, dist = resolve('dist'), askModel, askEars, limi
     'POST /api/alerts/device': async ({ home, owner, req }) => {
       const b = await json(req); if (!take(`a:${owner.id}`, 20, 36e5)) throw new Http(429, 'Slow down a little.');
       const sub = alerts.addDevice(db, owner.id, b), lead = alerts.alertsOf(db, owner.id).lead; rounds?.poke();
-      const code = await alerts.hello(db, sub, lead).catch((e) => { log('push_failed', { why: e.message }); return 0; });
+      const knock = () => alerts.hello(db, sub, lead).catch((e) => { log('push_failed', { why: e.message }); return 0; }); let code = await knock();
+      if (code !== 410 && !(code >= 200 && code < 300)) { await new Promise((r) => setTimeout(r, 1500)); code = await knock(); } // 410 means this address is dead, and the browser asks for a new one
       if (!(code >= 200 && code < 300)) { alerts.dropDevice(db, owner.id, sub.endpoint); throw new Http(502, 'Your browser said yes, but the first notification did not go through. Try again in a minute.'); }
       return fullState(home, owner);
     },

@@ -39,6 +39,6 @@ export function passport(keys, endpoint, site, now = Date.now()) {
 export async function sendPush(keys, sub, message, site) {
   const r = await fetch(sub.endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000), body: encrypt(JSON.stringify(message), sub),
     headers: { authorization: passport(keys, sub.endpoint, site), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3600', urgency: 'high' } });
-  await r.arrayBuffer().catch(() => {});
+  const why = await r.text().catch(() => ''); if (!r.ok) console.log(JSON.stringify({ at: new Date().toISOString(), event: 'push_answer', status: r.status, host: new URL(sub.endpoint).hostname, why: why.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200) }));
   return r.status;
 }
