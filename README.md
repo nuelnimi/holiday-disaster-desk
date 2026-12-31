@@ -42,7 +42,7 @@ flowchart LR
 
 - **Purl can only suggest.** Her tools are `list_tasks`, `get_constraints`, `recall_memories` and `get_previous_plan`. None of them write. Approving and undoing are done by the app after a person presses a button.
 - **Plain code checks every plan** for money, allergies, double bookings, deadlines and who has the car. A plan that breaks a rule goes back to her with the reason. See [`server/rules.js`](server/rules.js).
-- **No invented evidence.** Every source on a change must be a record a tool returned during that same run. A price needs a source, or it is shown as unknown.
+- **No invented evidence.** Every source on a change must be a record a tool returned during that same run. A price counts only if a source states that price for that thing. Otherwise it is shown as unknown.
 - **Yes means once.** Approval is one database transaction with an idempotency key, so pressing twice changes the day once. Undo restores the saved copy from before.
 - **She works nights.** A Sprite automation wakes the machine at 6 am. She checks each recent desk, leaves a note and seals a plan B.
 

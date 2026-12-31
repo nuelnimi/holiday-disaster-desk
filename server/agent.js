@@ -78,7 +78,7 @@ export async function rescue(db, home, crisis, { say = () => {}, kind = 'crisis'
     if (Array.isArray(out.tools)) {
       const results = await Promise.all(out.tools.slice(0, 6).map(async (t) => ({ t, r: await runTool(db, home, t.name, t, trace) })));
       for (const { t, r } of results) {
-        for (const x of r.tasks ?? []) seen.set(x.id, { kind: 'task', text: `${x.title}, ${clock(state.tasks.find((k) => k.id === x.id)?.start ?? 0)}` });
+        for (const x of r.tasks ?? []) seen.set(x.id, { kind: 'task', cost: state.tasks.find((k) => k.id === x.id)?.cost, text: `${x.title}, ${clock(state.tasks.find((k) => k.id === x.id)?.start ?? 0)}` });
         for (const x of r.constraints ?? []) seen.set(x.id, { kind: 'rule', text: x.text });
         for (const x of r.memories ?? []) seen.set(x.id, { kind: 'memory', text: x.text });
         if (t.name === 'recall_memories') { memoryVia = r.via; degraded ||= !!r.degraded; }

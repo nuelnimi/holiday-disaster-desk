@@ -105,6 +105,14 @@ const str = (v, max) => {
 };
 const list = (v, n, max) => (Array.isArray(v) ? v.map((x) => str(x, max)).filter(Boolean).slice(0, n) : []);
 
+/** A price counts only if one record states that number and is about that thing. A trifle's price is not a stir fry's. */
+const COMMON = new Set(['make', 'home', 'made', 'from', 'with', 'collect', 'pick', 'prepare', 'quick', 'instead', 'ready', 'fresh', 'your', 'some', 'dish', 'dinner', 'dessert', 'food', 'cost', 'left', 'have', 'last', 'year', 'that', 'this', 'minutes', 'and', 'for', 'the', 'buy', 'get', 'at']);
+export function priceIsStated(cost, title, texts) {
+  const words = (s) => (String(s).toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.replace(/s$/, ''));
+  const about = new Set(words(title));
+  return texts.some((t) => (String(t).replace(/(\d)[,\s](?=\d{3}\b)/g, '$1').match(/\d+/g) ?? []).includes(String(cost)) && words(t).some((w) => about.has(w)));
+}
+
 /** Turns whatever the model wrote into a safe plan, or explains what is wrong with it. */
 export function validatePlan(raw, { state, crisis, seen, currency }) {
   const errors = [];
@@ -127,12 +135,17 @@ export function validatePlan(raw, { state, crisis, seen, currency }) {
     if (a.kind === 'reschedule' && start === null && !p.owner) { errors.push(`${n}: a reschedule needs a new start or owner.`); continue; }
     if (a.kind === 'replace' && !str(p.title, 90)) { errors.push(`${n}: a replacement needs a title.`); continue; }
     if (a.kind === 'message' && (!str(p.to, 40) || !str(p.body, 400))) { errors.push(`${n}: a message needs "to" and "body".`); continue; }
-    const cost = Number.isFinite(p.cost) && p.cost >= 0 ? Math.round(p.cost) : null;
+    let cost = Number.isFinite(p.cost) && p.cost >= 0 ? Math.round(p.cost) : null;
     const source_ids = [...new Set(list(a.source_ids, 6, 40))];
     const fake = source_ids.filter((s) => !seen.has(s));
     if (fake.length) errors.push(`${n}: source_ids ${fake.join(', ')} were never returned by a tool.`);
     const real = source_ids.filter((s) => seen.has(s));
     if (a.kind !== 'message' && a.kind !== 'cancel' && cost > 0 && !real.length) errors.push(`${n}: a price needs a source_id that states it, or use null.`);
+    const old = state.tasks.find((t) => t.id === a.target_task_id);
+    if (cost > 0 && real.length && !(a.kind === 'reschedule' && cost === old?.cost)) {
+      const said = real.map((s) => { const r = seen.get(s); return typeof r === 'string' ? r : r?.text ?? r?.title ? `${r.title ?? ''} ${r.text ?? ''} ${r.cost ?? ''}` : ''; });
+      if (!priceIsStated(cost, `${p.title ?? old?.title ?? ''}`, [...said, crisis])) cost = null; // shown as unknown, never guessed
+    }
     const clean = { title: str(p.title, 90) ?? undefined, start: start ?? undefined,
       minutes: Number.isFinite(p.minutes) ? Math.min(600, Math.max(5, Math.round(p.minutes))) : undefined,
       owner: str(p.owner, 24) ?? undefined, food: typeof p.food === 'boolean' ? p.food : undefined, note: str(p.note, 160) ?? undefined,

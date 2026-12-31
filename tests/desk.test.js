@@ -39,6 +39,15 @@ test('made-up sources, prices and tasks are refused', () => {
   assert.match(v({ kind: 'cancel', target_task_id: 'tsk_dinner' }), /locked/);
   assert.match(v({ kind: 'cancel', target_task_id: 'tsk_table' }, [{ key: 'budget_left', value: 90000, quote: 'I have ₦20,000 left' }]), /must quote/);
 });
+test('a price borrowed from something else is shown as unknown', () => {
+  const { db, home } = fresh(); const state = store.readState(db, home.id), seen = new Map([['mem_trifle', { text: 'The fruit trifle we made at home for dessert last year cost ₦6,500.' }]]);
+  const cost = (title, n, crisis = CRISIS) => { const r = validatePlan({ actions: [{ kind: 'replace', target_task_id: 'tsk_dessert', proposed: { title, cost: n }, source_ids: ['mem_trifle'] }] }, { state, crisis, seen, currency: '₦' }); assert.deepEqual(r.errors, []); return r.plan.actions[0].proposed.cost; };
+  assert.equal(cost('Make fruit trifle at home', 6500), 6500);
+  assert.equal(cost('Prepare vegetable stir fry', 6500), null);
+  assert.equal(cost('Make fruit trifle at home', 5000), null);
+  assert.equal(cost('Buy jollof rice', 20000), null);
+  assert.equal(cost('Buy jollof rice', 8000, 'The turkey burnt. A shop sells jollof rice for ₦8,000.'), 8000);
+});
 test('a model that never behaves ends in an honest failure', async () => {
   const { db, home } = fresh();
   await assert.rejects(rescue(db, home, CRISIS, { askModel: script({ plan: { actions: [{ kind: 'pay_everyone' }] } }) }));
