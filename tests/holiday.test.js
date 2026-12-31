@@ -82,3 +82,17 @@ test('the calendar file and an old database both work', async (t) => {
   old.prepare('INSERT INTO homes VALUES (?,?,?,?,?,?,?,?)').run('h1', store.hashKey('an-old-secret-key'), 'Old', '2026-12-31', '₦', 3, 'x', 'x'); old.prepare("INSERT INTO tasks VALUES ('t1','h1','Keep me',600,30,5,'You',0,0,0,0,'')").run(); old.close();
   const db = store.openDb(file), who = store.ownerByKey(db, 'an-old-secret-key'); assert.ok(who); assert.equal(store.sampleHome(db, who.id).id, 'h1'); assert.equal(store.listTasks(db, 'h1')[0].title, 'Keep me'); assert.equal(store.listTasks(db, 'h1')[0].done, false); db.close();
 });
+test('the ready-made plan always fits: nobody is in two places, and everything is ready in time', async () => {
+  const { firstPlan } = await import('../web/app/ideas.js');
+  for (const kind of ['Christmas', 'New Year', 'Birthday', 'Thanksgiving', 'Family visit', 'Something else', undefined]) for (const time of [540, 780, 1140, 1200]) for (const people of [[], ['Ada'], ['Ada', 'Tunde', 'Sam']]) for (const earliest of [420, time - 90]) {
+    const jobs = firstPlan({ kind, time, people, earliest }), tasks = [...jobs.map((j, i) => ({ ...j, id: `t${i}`, note: '' })), { id: 'm', title: 'Dinner', start: time, minutes: 120, cost: 0, owner: 'Everyone', locked: true, note: '' }];
+    assert.ok(jobs.length >= 2, `${kind} ${time} ${earliest}`); assert.ok(jobs.every((j) => j.start >= earliest && ['You', ...people].includes(j.owner)));
+    assert.deepEqual(checkState({ tasks, constraints: [{ id: 'd', kind: 'deadline', text: '', data: { by: time } }] }).problems.filter((p) => p.level === 'block'), [], `${kind} ${time} ${people} ${earliest}`);
+  }
+});
+test('a device link opens the same holidays once, and never twice', async (t) => {
+  const { post, u } = await app(t); await post('/api/holiday', MINE); const { token } = await post('/api/device');
+  const phone = async () => (await fetch(u + '/api/state')).headers.get('set-cookie').split(';')[0], join = async (cookie) => fetch(u + '/api/device/join', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
+  const r = await join(await phone()); assert.equal(r.status, 200); assert.equal((await r.json()).event.name, 'Eid at ours'); const now = r.headers.get('set-cookie').split(';')[0];
+  assert.equal((await (await fetch(u + '/api/state', { headers: { cookie: now } })).json()).event.name, 'Eid at ours'); assert.equal((await join(await phone())).status, 404);
+});

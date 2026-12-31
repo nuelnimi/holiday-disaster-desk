@@ -12,12 +12,13 @@ Built for Fly.io Hack-mas 2026.
 
 The front page is a demo with a made-up family. The real thing is at `/app`, and it needs no account.
 
-1. **Tell Purl about the day** by filling in one sentence: what, when, how much money, who is helping, who cannot eat what.
-2. **Add your jobs.** Type one line, like `Ada collects the drinks at 4pm ₦3,000 #party`, and the time, person, price and tag are read out of it. Or paste a messy note and Purl turns it into a list for you to check before anything is saved.
+1. **Answer four short questions:** what it is, when it is, who is helping (and who cannot eat what), and how much you can spend. A preview fills in beside you.
+2. **Get a plan to start from.** You never begin with a blank page. The desk writes a first list of jobs for that kind of day, timed backwards from the big moment and shared between your helpers, with nobody in two places at once. Untick what you do not need. To add more, type one line, like `Ada collects the drinks at 4pm ₦3,000 #party`, and the time, person, price and tag are read out of it. Or paste a messy note and Purl turns it into a list for you to check before anything is saved.
 3. **Today** shows how far along you are, what is next, what is left to pay and what clashes. Tick a knot when a job is done.
 4. **Plan** gives every person a strand of yarn. Drag a job along to change its time, or onto somebody else to hand it over. Arrow keys work too.
 5. **Something went wrong** is always one press away. Purl plans around the jobs that are already done and never starts one in the past.
-6. **Family** holds the helpers and their free hours, allergies, the budget and what Purl remembers. It also makes a link so the family can see the jobs and tick them off. That link never shows money, notes or plans, and you can switch it off.
+6. **Family** holds the helpers and their free hours, allergies, the budget and what Purl remembers. It also makes a link so the family can see the jobs and tick them off.
+7. **Settings** can open the same holidays on your phone or another device, with a private link that works once for 15 minutes. That link never shows money, notes or plans, and you can switch it off.
 7. **Sweater** keeps every receipt, with undo.
 
 ## Try the demo

@@ -79,6 +79,12 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
     'POST /api/allergy': does((home, b) => hol.addAllergy(db, home, b)),
     'POST /api/rule/remove': does((home, b) => hol.removeRule(db, home, b.id)),
     'POST /api/share': does((home, b) => hol.share(db, home, !!b.on)),
+    'POST /api/device': async ({ owner }) => { if (!take(`v:${owner.id}`, 20, 36e5)) throw new Http(429, 'That is a lot of devices. Try again later.'); return { token: store.inviteDevice(db, owner.id) }; },
+    'POST /api/device/join': async ({ req, give }) => {
+      if (!take(`j:${ip(req)}`, 30, 36e5)) throw new Http(429, 'Slow down a little.');
+      const key = store.joinDevice(db, (await json(req)).token); if (!key) throw new Http(404, 'That link has been used or is too old. Make a new one on your other device.');
+      give(key); const owner = store.ownerByKey(db, key); return fullState(owner.active ? store.getHome(db, owner.active) : null, owner);
+    },
     'POST /api/family': async () => null, 'POST /api/family/done': async () => null, // answered before the cookie check
     'GET /api/pulse': async ({ home }) => ({ version: home.version }),
     'GET /api/day.ics': async ({ home, res }) => { res.writeHead(200, { ...HEADERS, 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="holiday.ics"' }); res.end(hol.calendar(home, store.listTasks(db, home.id))); },
@@ -169,11 +175,11 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
         if (url.pathname !== '/api/state') throw new Http(401, 'Reload the page to get a desk.');
         if (!take(`h:${ip(req)}`, L.homesPerIp, 36e5)) throw new Http(429, 'Too many new desks from here. Try later.');
         const made = store.createOwner(db); owner = made.owner; cookie = setKey(req, made.key); store.bump(db, 'homes');
-      }
+      } else if (url.pathname === '/api/state') cookie = setKey(req, keyOf(req)); // coming back keeps it for another 90 days
       // The front page plays with a made-up family. The app opens your own holiday.
       const demo = req.headers['x-desk'] === 'demo' || url.searchParams.has('demo');
       const home = demo ? store.sampleHome(db, owner.id) : owner.active ? store.touchHome(db, owner.active) : null;
-      if (!home && !receipt && !/^\/api\/(state|holiday)/.test(url.pathname)) throw new Http(409, 'Make a holiday first.');
+      if (!home && !receipt && !/^\/api\/(state|holiday|device)/.test(url.pathname)) throw new Http(409, 'Make a holiday first.');
       if (receipt && !home) throw new Http(404, 'No such receipt.');
       if (receipt) {
         const r = desk.listReceipts(db, home.id).find((x) => x.id === receipt[1]);
@@ -181,7 +187,7 @@ export function makeServer({ db, dist = resolve('dist'), askModel, limits = {} }
         res.writeHead(200, { ...HEADERS, 'content-type': TYPES['.txt'], 'content-disposition': `attachment; filename="disaster-averted-${r.number}.txt"` });
         return res.end(desk.receiptText(r.body, r.status));
       }
-      const out = await run({ home, owner, req, res });
+      const out = await run({ home, owner, req, res, give: (key) => { cookie = setKey(req, key); } });
       if (res.headersSent) return;
       res.writeHead(200, { ...HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store', ...(cookie && { 'set-cookie': cookie }) });
       res.end(JSON.stringify(out));

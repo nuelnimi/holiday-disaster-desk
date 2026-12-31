@@ -1,11 +1,12 @@
 // What each screen looks like. These only draw. Everything that changes something is in main.js.
-import { esc, clock, hhmm, people, yarnOf, span, plural, longDate, isoDay, minutesNow, cap, sample, TAGS } from './ui.js';
+import { esc, clock, hhmm, people, yarnOf, span, plural, longDate, isoDay, minutesNow, cap, sample, cars, TAGS } from './ui.js';
 import { bandRows, cloth } from '../knit.js';
 import { boardHtml } from './board.js';
 
 export const money = (S, n) => `${n < 0 ? '-' : ''}${S.currency}${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const pics = new Map();
 export function strip(motif, st = 6) { const k = `${motif}|${st}`; if (!pics.has(k)) { const c = cloth(bandRows(motif, 12), st * 2, Math.round(st * 1.72)); pics.set(k, `background-image:url(${c.toDataURL()});background-size:${c.width / 2}px ${c.height / 2}px`); } return pics.get(k); }
+export const badge = (motif) => { const c = cloth(bandRows(motif, 12), 10, 9); return `<i class="badge" style="background-image:url(${c.toDataURL()})"></i>`; };
 const short = (t, n = 44) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}…` : t);
 const moment = (S) => S.tasks.find((t) => t.locked);
 export const jobs = (S) => S.tasks.filter((t) => !t.locked);
@@ -29,10 +30,10 @@ export function purlSays(S) {
   return `${plural(left.length, 'job')} left and nothing clashes. Next is “${n.title}” at ${clock(n.start)}${n.owner === 'You' ? '' : `, and ${n.owner} has it`}.`;
 }
 
-const side = (S, extra = '') => `<aside class="side"><div class="side-in"><div class="bubble" role="status" aria-live="polite"><p>${esc(purlSays(S))}</p></div><div class="slot-purl"></div>${extra}</div></aside>`;
-const panicBtn = '<button class="chaos big" data-do="ask"><span>Something went wrong</span></button>';
+const side = (S, extra = '') => `<aside class="side">${purlCard(S)}${extra}</aside>`;
+const panicBtn = '<button class="go red" data-do="ask">Something went wrong</button>';
 const who = (S, name) => `<span class="dot" style="--y:${name === 'Everyone' ? '#211d26' : yarnOf(S, name).yarn}">${esc(name)}</span>`;
-const meta = (S, t) => [who(S, t.owner), t.minutes && !t.locked ? span(t.minutes) : '', t.cost === null ? '<button class="link" data-do="edit" data-id="' + t.id + '">add the price</button>' : t.cost ? `${money(S, t.cost)}${t.paid ? ' paid' : ''}` : '', t.tag ? `<span class="tag">${esc(t.tag)}</span>` : ''].filter(Boolean).join(' ');
+const meta = (S, t) => [who(S, t.owner), t.minutes && !t.locked ? `<span>${span(t.minutes)}</span>` : '', t.cost === null ? '<button class="link" data-do="edit" data-id="' + t.id + '">add the price</button>' : t.cost ? `<span>${money(S, t.cost)}${t.paid ? ' paid' : ''}</span>` : '', t.tag ? `<span class="tag">${esc(t.tag)}</span>` : ''].filter(Boolean).join(' ');
 
 export function row(S, t, { tick = true, edit = true, now = null } = {}) {
   const late = now !== null && !t.done && !t.locked && t.start + t.minutes < now;
@@ -44,28 +45,34 @@ export function worries(S) {
   return `<ul class="heads" id="worries">${P.map((p) => `<li class="${p.level === 'block' ? 'bad' : ''}"><span>${esc(p.text)}</span><button class="plain sm" data-do="fixthis" data-text="${esc(p.text)}">Ask Purl to fix it</button></li>`).join('')}</ul>`;
 }
 export function scarf(S, list = jobs(S)) {
-  const done = list.filter((t) => t.done).length, k = list.length ? done / list.length : 0, st = strip(S.sweater?.at(-1)?.motif ?? 'heart', 4);
-  return `<div class="scarf" style="--k:${k}" role="img" aria-label="${done} of ${list.length} jobs done"><i class="todo" style="${st}"></i><i class="knit" style="${st}"></i><svg class="pins" viewBox="0 0 60 90" aria-hidden="true"><g stroke-linecap="round"><path d="M8 84 48 8" stroke="#b27a32" stroke-width="6"/><path d="M52 84 12 8" stroke="#d9a45a" stroke-width="6"/><circle cx="7" cy="85" r="5" fill="#d81f2a"/><circle cx="53" cy="85" r="5" fill="#d81f2a"/></g></svg></div><p class="scarf-t"><b>${done} of ${plural(list.length, 'job')}</b> done</p>`;
+  const done = list.filter((t) => t.done).length, k = list.length ? done / list.length : 0, st = strip(S.sweater?.at(-1)?.motif ?? 'heart', 3);
+  return `<div class="scarf" style="--k:${k}" role="img" aria-label="${done} of ${list.length} jobs done"><i class="todo" style="${st}"></i><i class="knit" style="${st}"></i><svg class="pins" viewBox="0 0 60 90" aria-hidden="true"><g stroke-linecap="round"><path d="M8 84 48 8" stroke="#b27a32" stroke-width="6"/><path d="M52 84 12 8" stroke="#d9a45a" stroke-width="6"/><circle cx="7" cy="85" r="5" fill="#d81f2a"/><circle cx="53" cy="85" r="5" fill="#d81f2a"/></g></svg></div>`;
 }
 
+/** How much of the day each person is carrying. */
+function load(S) {
+  const P = people(S).map((p) => ({ ...p, list: jobs(S).filter((t) => t.owner === p.name) })), most = Math.max(60, ...P.map((p) => p.list.reduce((n, t) => n + t.minutes, 0)));
+  return `<section class="card load"><h2>Who is doing what</h2><ul>${P.map((p) => { const all = p.list.reduce((n, t) => n + t.minutes, 0), done = p.list.filter((t) => t.done); return `<li style="--y:${p.yarn};--a:${all / most};--d:${all ? done.reduce((n, t) => n + t.minutes, 0) / all : 0}"><b>${esc(p.name)}</b><span>${p.list.length ? `${done.length} of ${p.list.length} done` : 'Free'}</span><i><u></u></i></li>`; }).join('')}</ul><a class="link" href="#plan">Move jobs around</a></section>`;
+}
+export const purlCard = (S, cls = '') => `<div class="purl-card ${cls}"><div class="bubble" role="status" aria-live="polite"><p>${esc(purlSays(S))}</p></div><div class="slot-purl" ${cls === 'bust' ? 'data-crop="bust"' : ''}></div></div>`;
+
 export function today(S, ui) {
-  const J = jobs(S), c = S.check, [big, small] = countdown(S), n = nextUp(S), isDay = S.event.date === isoDay(), bad = c.problems.filter((p) => p.level === 'block').length, spare = c.left === null ? null : c.left - c.spend;
-  const tags = [...new Set(J.map((t) => t.tag).filter(Boolean))], shown = S.tasks.filter((t) => !ui.tag || t.tag === ui.tag || t.locked);
-  const nums = `<dl class="nums"><div><dt>${esc(small || 'to go')}</dt><dd>${esc(big)}</dd></div><div><dt>still to pay</dt><dd>${money(S, c.spend)}</dd></div><div class="${spare < 0 ? 'bad' : ''}"><dt>${spare === null ? 'no budget yet' : spare < 0 ? 'too much' : 'to spare'}</dt><dd>${spare === null ? '<button class="link" data-do="budget">Set one</button>' : `<button class="numb" data-do="budget" aria-label="Change the budget, ${money(S, spare)} to spare">${money(S, Math.abs(spare))}</button>`}</dd></div><div class="${bad ? 'bad' : ''}"><dt>${bad === 1 ? 'thing tangled' : 'things tangled'}</dt><dd>${bad}</dd></div></dl>`;
-  return `<div class="two-col"><section class="sheet">
-    <header class="head"><h1>${esc(S.event.name)}</h1><p>${longDate(S.event.date)}</p></header>
-    ${S.sample ? '<p class="note-bar">This is a made-up family, so press anything. <button class="link" data-do="new">Start my own holiday</button></p>' : ''}
-    ${J.length ? scarf(S) : ''}${nums}
-    ${S.proposal ? '<div class="wait-plan"><p><b>Purl has a plan for you</b><br>Nothing changes until you say yes.</p><a class="go" href="#fix">Look at it</a></div>' : ''}
-    ${worries(S)}
-    ${n && J.length ? `<div class="next"><div><small>Next up</small><b>${esc(n.title)}</b><span>${who(S, n.owner)}, ${clock(n.start)}, ${span(n.minutes)}</span></div><button class="go" data-do="tick" data-id="${n.id}">Done</button></div>` : ''}
-    <form class="quick" data-form="quick"><label for="q">Add a job</label><div><input id="q" data-k="q" name="line" autocomplete="off" maxlength="160" placeholder="${esc(quickHint(S))}"><button class="go">Add</button></div><p class="read" aria-live="polite">${J.length ? 'Put the time, price and name in the same line.' : ''}</p></form>
-    ${J.length ? '' : '<div class="blank"><p><b>Got it all in your head, or in a messy note?</b> Paste it here as it is. Purl turns it into jobs and you check them.</p><a class="chaos" href="#notes"><span>Tell Purl the messy version</span></a></div>'}
-    ${tags.length > 1 ? `<div class="tags" role="group" aria-label="Show only">${['', ...tags].map((t) => `<button data-do="tag" data-tag="${esc(t)}" data-k="tag-${esc(t)}" aria-pressed="${ui.tag === t}">${t ? esc(cap(t)) : 'Everything'}</button>`).join('')}</div>` : ''}
-    <ol class="day">${shown.map((t) => row(S, t, { now: isDay ? minutesNow() : null })).join('')}</ol>
-    ${J.length ? `<div class="under"><a class="plain" href="#notes">Add a messy note</a><a class="plain" href="/api/day.ics" download>Put it in my calendar</a></div>
-    <div class="glass">${S.drill ? `<div><b>In case of emergency, break glass</b><span>Purl sealed a plan B in here. ${esc(S.drill.crisis)}</span></div><button class="plain" data-do="smash">Break glass</button>` : '<div><b>In case of emergency</b><span>Purl can find the weakest job in your day and seal a plan B before you need it.</span></div><button class="plain" data-do="worry">Worry for me</button>'}</div>` : ''}
-  </section>${side(S, `${S.note ? `<div class="sticky">${esc(S.note.body)}<small>Purl’s morning round, ${new Date(S.note.created_at).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</small></div>` : ''}`)}</div>`;
+  const J = jobs(S), c = S.check, [big, small] = countdown(S), n = nextUp(S), m = moment(S), isDay = S.event.date === isoDay(), bad = c.problems.filter((p) => p.level === 'block').length, spare = c.left === null ? null : c.left - c.spend;
+  const tags = [...new Set(J.map((t) => t.tag).filter(Boolean))], shown = S.tasks.filter((t) => !ui.tag || t.tag === ui.tag || t.locked), done = J.filter((t) => t.done).length;
+  const stat = (label, value, note = '', cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${value}</dd><span>${note}</span></div>`;
+  return `<div class="dash"><header class="pagehead"><div><h1>${esc(S.event.name)}</h1><p>${longDate(S.event.date)}</p></div>${J.length ? `<div class="acts"><a class="plain ico" href="#notes">${cars.note}Paste a note</a><a class="plain ico" href="/api/day.ics" download>${cars.cal}Add to calendar</a></div>` : ''}</header>
+    ${S.sample ? '<p class="note-bar">This is a made-up family, so press anything. <button class="link" data-do="new">Plan my own holiday</button></p>' : ''}
+    <section class="card stats" aria-label="Where things stand"><dl>${stat('Countdown', esc(big), esc(small === 'to go' && m ? `${m.title}, ${clock(m.start)}` : small))}${stat('Jobs done', J.length ? `${done}<small> of ${J.length}</small>` : '0', J.length ? `${Math.round(done / J.length * 100)}%` : 'Add your first job')}${stat('Still to pay', money(S, c.spend), c.spent ? `${money(S, c.spent)} paid` : 'Nothing paid yet')}${spare === null ? stat('Budget', '<button class="link" data-do="budget">Set one</button>', 'Purl will stay inside it') : stat(spare < 0 ? 'Over budget' : 'To spare', money(S, Math.abs(spare)), `<button class="link" data-do="budget">of ${money(S, c.left + c.spent)}</button>`, spare < 0 ? 'bad' : '')}${stat('Problems', bad, bad ? '<a class="link" href="#worries" data-do="see">See below</a>' : 'Nothing clashes', bad ? 'bad' : 'ok')}</dl>${J.length ? scarf(S) : ''}</section>
+    <div class="grid"><div class="col">
+      ${S.proposal ? '<div class="card wait-plan"><p><b>Purl has a plan for you</b><br>Nothing changes until you say yes.</p><a class="go" href="#fix">Review it</a></div>' : ''}${worries(S)}
+      <section class="card jobs"><div class="card-h"><h2>Jobs</h2>${tags.length > 1 ? `<div class="tags" role="group" aria-label="Show only">${['', ...tags].map((t) => `<button data-do="tag" data-tag="${esc(t)}" data-k="tag-${esc(t)}" aria-pressed="${ui.tag === t}">${t ? esc(cap(t)) : 'All'}</button>`).join('')}</div>` : ''}</div>
+        <form class="quick" data-form="quick"><label class="sr" for="q">Add a job</label><div><input id="q" data-k="q" name="line" autocomplete="off" maxlength="160" placeholder="Add a job, like “${esc(quickHint(S))}”"><button class="go">Add job</button></div><p class="read" aria-live="polite"></p></form>
+        ${J.length ? '' : `<div class="blank"><p><b>Got it all in a messy note?</b><br>Paste it as it is. Purl turns it into jobs and you check them.</p><a class="plain ico" href="#notes">${cars.note}Paste a note</a></div>`}
+        <ol class="day">${shown.map((t) => row(S, t, { now: isDay ? minutesNow() : null })).join('')}</ol></section>
+      ${J.length ? `<div class="glass">${S.drill ? `<div><b>In case of emergency, break glass</b><span>Purl sealed a plan B in here. ${esc(S.drill.crisis)}</span></div><button class="plain" data-do="smash">Break glass</button>` : '<div><b>Plan B</b><span>Purl can find the weakest job in your day and seal a backup plan before you need it.</span></div><button class="plain" data-do="worry">Make a plan B</button>'}</div>` : ''}
+    </div><aside class="rail">${purlCard(S, 'bust')}
+      ${n ? `<section class="card next"><small>Next up</small><b>${esc(n.title)}</b><span>${who(S, n.owner)}, ${clock(n.start)}, ${span(n.minutes)}</span><button class="go" data-do="tick" data-id="${n.id}">Mark as done</button></section>` : ''}${J.length ? load(S) : ''}
+      ${S.note ? `<div class="sticky">${esc(S.note.body)}<small>Purl’s morning round, ${new Date(S.note.created_at).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</small></div>` : ''}</aside></div></div>`;
 }
 export function quickHint(S) { const p = people(S)[1]?.name; return p ? `${p} collects the drinks at 4pm ${sample(S.currency, 30)}` : `Collect the drinks at 4pm ${sample(S.currency, 30)}`; }
 
@@ -122,24 +129,15 @@ export function fix(S, ui) {
     <details class="work"><summary>${plural(same.length, 'job')} stay${same.length === 1 ? 's' : ''} the same</summary><ol>${same.map((t) => `<li>${clock(t.start)}, ${esc(t.title)}</li>`).join('')}</ol></details>
     <details class="work"><summary>Show her working (${plural(Math.max(1, Math.round(p.meta.ms / 1000)), 'second')})</summary><ol>${p.meta.steps.filter((s) => s.type !== 'think').map((s) => `<li>${stepText(s)}</li>`).join('')}</ol></details>
     <div class="decide"><p>${check.ok ? `<b>${plural(n, 'change')}</b><br>${money(S, check.spend)} to pay${spare === null ? '' : `, ${money(S, spare)} to spare`}` : `<b>Not like this</b><br>${esc(blocks[0]?.text ?? '')}`}</p><button class="plain" data-do="dismiss">No thanks</button><button class="go" data-do="approve" ${check.ok && n ? '' : 'disabled'}>Save the holiday</button></div>
-  </section><aside class="side"><div class="side-in"><div class="bubble" role="status"><p>${esc(p.plan.summary)}${S.status.deepgram ? ' <button class="plain sm" data-do="speak">Say it</button>' : ''}</p></div><div class="slot-purl"></div></div></aside></div>`;
+  </section><aside class="side"><div class="purl-card"><div class="bubble" role="status"><p>${esc(p.plan.summary)}${S.status.deepgram ? ' <button class="plain sm" data-do="speak">Say it</button>' : ''}</p></div><div class="slot-purl"></div></div></aside></div>`;
 }
 
 // ---- starting ----
-const CURRENCIES = ['$', '₦', '£', '€', '₵', 'KSh', 'R', '₹', 'C$', 'A$'];
 export const homeCurrency = () => { const r = (navigator.language ?? '').split('-')[1]; return { NG: '₦', GB: '£', GH: '₵', KE: 'KSh', ZA: 'R', IN: '₹', CA: 'C$', AU: 'A$', DE: '€', FR: '€', ES: '€', IT: '€', NL: '€', IE: '€' }[r] ?? (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Africa/Lagos' ? '₦' : '$'); };
-export function start(S) {
-  const d = new Date(Date.now() + 864e5), cur = homeCurrency(), i = (n, v, ph, label, w, x = '') => `<input name="${n}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${label}" style="--w:${w}ch" autocomplete="off" ${x}>`;
-  return `<section class="start"><form class="blanks" data-form="start"><h1>Tell Purl about the day</h1>
-    <p class="fill">We are having ${i('name', '', 'Christmas dinner', 'What are you having?', 17, 'required maxlength="60" data-k="st-name"')} on ${i('date', isoDay(d), '', 'The date', 13, 'type="date" required')}. ${i('moment', '', 'Dinner', 'The big moment', 9, 'maxlength="60"')} is at ${i('time', '19:00', '', 'What time?', 9, 'type="time" required')} and it all has to be ready by then.</p>
-    <p class="fill">We have <select name="currency" aria-label="Currency">${[...new Set([cur, ...CURRENCIES])].map((c) => `<option>${c}</option>`).join('')}</select> ${i('budget', '', sample('', 300 * (cur === '₦' ? 100 : 1)), 'Budget, if there is one', 9, 'type="number" min="0" inputmode="numeric"')} to spend. ${i('people', '', 'Ada, Tunde', 'Who is helping? Put commas between names', 18, 'maxlength="200"')} will help me. ${i('who', '', 'Mom', 'Who has an allergy?', 7, 'maxlength="24"')} must not eat ${i('avoid', '', 'nuts', 'What can they not eat?', 8, 'maxlength="24" list="avoid0"')}.<datalist id="avoid0"><option>nuts<option>dairy<option>gluten<option>eggs<option>shellfish</datalist></p>
-    <p class="err" role="alert"></p><div class="start-act"><button class="chaos big"><span>Make my holiday</span></button><button class="link" type="button" data-do="sample">Look around a made-up one first</button></div>
-    <p class="hint">Leave out anything that does not matter. No account, no email. It is kept for this browser only.</p></form><div class="slot-purl"></div></section>`;
-}
 export function notes(S, ui) {
   const d = ui.draft;
   if (!d) return `<div class="two-col"><section class="sheet"><header class="head"><h1>Tell Purl the messy version</h1><p>Type it the way it is in your head. She turns it into jobs, and nothing is saved until you have checked them.</p></header>
-    <form class="messy" data-form="draft"><textarea name="text" data-k="messy" rows="9" maxlength="3000" required aria-label="Your messy plan" placeholder="Turkey in the oven by 11, it takes 4 hours. Someone has to get Grandma from the station at 3, probably Tunde. The cake is ${esc(sample(S.currency, 40))} from the bakery and they close at 2. House needs a clean, and the lights are still in a box…">${esc(ui.messy ?? '')}</textarea><p class="err" role="alert"></p><div class="under"><button class="chaos"><span>Turn it into jobs</span></button><a class="link" href="#today">I will add them myself</a></div></form></section>${side(S)}</div>`;
+    <form class="messy" data-form="draft"><textarea name="text" data-k="messy" rows="9" maxlength="3000" required aria-label="Your messy plan" placeholder="Turkey in the oven by 11, it takes 4 hours. Someone has to get Grandma from the station at 3, probably Tunde. The cake is ${esc(sample(S.currency, 40))} from the bakery and they close at 2. House needs a clean, and the lights are still in a box…">${esc(ui.messy ?? '')}</textarea><p class="err" role="alert"></p><div class="under"><button class="go">Turn it into jobs</button><a class="link" href="#today">I will add them myself</a></div></form></section>${side(S)}</div>`;
   const P = people(S).map((p) => p.name), names = [...new Set([...P, ...d.people, ...d.jobs.map((j) => j.owner)])];
   return `<div class="two-col"><section class="sheet"><header class="head"><h1>Did she get it right?</h1><p>Fix anything that is wrong, untick what you do not want, then save.</p></header>
     <form data-form="keep"><ul class="drafts">${d.jobs.map((j, i) => `<li><input type="checkbox" class="tick" name="on${i}" checked aria-label="Keep this job"><input type="time" name="start${i}" value="${j.start}" required aria-label="Time" class="${j.guessed ? 'guess' : ''}"><input name="title${i}" value="${esc(j.title)}" required maxlength="90" aria-label="Job"><select name="owner${i}" aria-label="Who">${names.map((n) => `<option ${n === j.owner ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="price"><i>${esc(S.currency)}</i><input type="number" min="0" inputmode="numeric" name="cost${i}" value="${j.cost ?? ''}" placeholder="price" aria-label="Price"></span></li>`).join('')}</ul>
@@ -155,6 +153,6 @@ export function guest(F, ui) {
     <div class="tags" role="group" aria-label="Show jobs for">${['', ...names].map((n) => `<button data-do="me" data-name="${esc(n)}" data-k="me-${esc(n)}" aria-pressed="${(ui.me ?? '') === n}">${n === 'You' ? 'The host' : n ? esc(n) : 'Everyone'}</button>`).join('')}</div>
     ${F.allergies.length ? `<ul class="heads">${F.allergies.map((a) => `<li><span>${esc(a)}.</span></li>`).join('')}</ul>` : ''}
     <ol class="day">${list.map((t) => row(S, { ...t, cost: 0, owner: t.owner === 'You' ? 'The host' : t.owner }, { edit: false, now: F.event.date === isoDay() ? minutesNow() : null })).join('')}</ol></section>
-    <aside class="side"><div class="side-in"><div class="bubble"><p>Tick a job when it is done. The whole family sees it.</p></div><div class="slot-purl"></div></div></aside></div>`;
+    <aside class="side"><div class="purl-card"><div class="bubble" role="status"><p>Tick a job when it is done. The whole family sees it.</p></div><div class="slot-purl"></div></div></aside></div>`;
 }
 export { TAGS, hhmm };

@@ -13,6 +13,8 @@ const SCHEMA = `
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS owners (id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, active TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS devices (key_hash TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES owners(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS invites (token_hash TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES owners(id) ON DELETE CASCADE, until INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS homes (
   id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, event_name TEXT NOT NULL, event_date TEXT NOT NULL,
   currency TEXT NOT NULL DEFAULT '₦', version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, seen_at TEXT NOT NULL);
@@ -95,7 +97,7 @@ export function createOwner(db) {
 }
 export function ownerByKey(db, key) {
   if (!key || key.length > 64) return null;
-  const r = db.prepare('SELECT id, active FROM owners WHERE key_hash=?').get(hashKey(key));
+  const h = hashKey(key), r = db.prepare('SELECT id, active FROM owners WHERE key_hash=?').get(h) ?? db.prepare('SELECT o.id, o.active FROM devices d JOIN owners o ON o.id=d.owner_id WHERE d.key_hash=?').get(h);
   if (r) return { ...r };
   // Desks from before holidays had owners: the first visit gives them one.
   const old = db.prepare('SELECT id FROM homes WHERE key_hash=? AND owner_id IS NULL').get(hashKey(key));
@@ -103,6 +105,21 @@ export function ownerByKey(db, key) {
   const id = newId('own');
   tx(db, () => { db.prepare('INSERT INTO owners VALUES (?,?,NULL,?)').run(id, hashKey(key), now()); db.prepare('UPDATE homes SET owner_id=?, sample=1 WHERE id=?').run(id, old.id); });
   return { id, active: null };
+}
+/** A link that signs one more device in to the same holidays. It works once, for fifteen minutes. */
+export function inviteDevice(db, owner) {
+  const token = randomBytes(18).toString('base64url');
+  db.prepare('DELETE FROM invites WHERE until<? OR owner_id=?').run(Date.now(), owner);
+  db.prepare('INSERT INTO invites VALUES (?,?,?)').run(hashKey(token), owner, Date.now() + 9e5);
+  return token;
+}
+/** @returns {string|null} the new device's own key */
+export function joinDevice(db, token) {
+  if (typeof token !== 'string' || token.length > 64) return null;
+  const r = db.prepare('DELETE FROM invites WHERE token_hash=? RETURNING owner_id, until').get(hashKey(token));
+  if (!r || r.until < Date.now()) return null;
+  const key = randomBytes(18).toString('base64url'); db.prepare('INSERT INTO devices VALUES (?,?)').run(hashKey(key), r.owner_id);
+  return key;
 }
 export const openHome = (db, owner, id) => db.prepare('UPDATE owners SET active=? WHERE id=?').run(id, owner);
 export const activeOf = (db, owner) => db.prepare('SELECT active FROM owners WHERE id=?').get(owner)?.active ?? null;
